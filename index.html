@@ -100,6 +100,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
     <a href="#dash" data-v="dash" class="adm">المتابعة</a>
     <a href="#chicks" data-v="chicks" class="adm">استلام الصيصان</a>
     <a href="#salaries" data-v="salaries" class="adm own">الرواتب</a>
+    <a href="#salnotes" data-v="salnotes" class="adm own">ملاحظات الرواتب</a>
     <a href="#settings" data-v="settings" class="adm own">الإعدادات</a>
   </nav>
 </header>
@@ -218,6 +219,19 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="cSave">حفظ الجدول</button><button class="ghost" type="button" id="cX">تنزيل Excel</button><button class="ghost" type="button" id="cP">طباعة</button></div>
         <div class="msg" id="cMsg"></div>
       </div>
+    </section>
+
+    <section class="view" id="v-salnotes">
+      <div class="card" style="display:grid;gap:12px">
+        <div><div class="note" style="margin-bottom:6px">المزرعة</div><div class="farms" id="snPick"></div></div>
+        <div class="two"><label>الشهر<select id="snMo"></select></label><label>السنة<select id="snY"></select></label></div>
+        <div class="note">سجّل هنا العامل اللي غادر وكم يوم اشتغل، والبديل اللي استلم مكانه وكم يوم. المستحق = الراتب ÷ 30 × عدد الأيام.</div>
+      </div>
+      <h2 id="snTitle">ملاحظات الرواتب</h2>
+      <div class="card scroll"><table class="sheds" id="snT" style="font-size:14px"></table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" type="button" id="snAdd">+ إضافة ملاحظة</button></div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="snSave">حفظ الملاحظات</button><button class="ghost" type="button" id="snPr">🖨 طباعة</button></div>
+      <div class="msg" id="snMsg"></div>
     </section>
 
     <section class="view" id="v-salaries">
@@ -481,7 +495,7 @@ $('#dcTable').addEventListener('click',async e=>{const b=e.target.closest('butto
   catch(err){if(w)w.close();m.className='msg bad';m.textContent='تعذّر فتح المستند: '+(err.message||err)}});
 
 /* ---------- views ---------- */
-function show(){let v=location.hash.slice(1);if(!['entry','sfeed','dash','settings','feed','weights','meds','notes','docs','salaries','chicks'].includes(v)||(!admin&&!['entry','sfeed','feed','weights','meds','notes','docs'].includes(v))||(!owner&&['salaries','settings'].includes(v)))v=admin?'dash':'entry';
+function show(){let v=location.hash.slice(1);if(!['entry','sfeed','dash','settings','feed','weights','meds','notes','docs','salaries','salnotes','chicks'].includes(v)||(!admin&&!['entry','sfeed','feed','weights','meds','notes','docs'].includes(v))||(!owner&&['salaries','salnotes','settings'].includes(v)))v=admin?'dash':'entry';
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='dash')drawChart()}
 addEventListener('hashchange',show);
@@ -977,7 +991,38 @@ function renderSal(){$('#pick6').innerHTML=IDS.map(id=>`<button type="button" da
       `</tbody><tfoot><tr style="background:var(--bg)"><td></td><td style="text-align:start;padding:6px"><b>إجمالي ${title}</b></td><td class="c"><b class="tot-${pay}">${fmt(s)}</b></td><td></td></tr></tfoot>`};
   $('#sTB').innerHTML=grp('bank','البنك');$('#sTC').innerHTML=grp('cash','الكاش');
   const S=salSums(sEdit);$('#sTot').innerHTML=`<div class="note">بنك<b style="display:block;font-size:20px;color:var(--ink)">${fmt(S.b)}</b></div><div class="note">كاش<b style="display:block;font-size:20px;color:var(--ink)">${fmt(S.c)}</b></div><div class="note">إجمالي ${esc(nm(salFarm))}<b style="display:block;font-size:24px;color:var(--green)">${fmt(S.t)}</b></div><div class="note">عدد الموظفين<b style="display:block;font-size:20px;color:var(--ink)">${sEdit.length}</b></div>`}
-function renderSalAll(){const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
+/* ---------- salary notes ---------- */
+let snFarm='f1',snEdit=[],snDirty=false;
+const snKey=()=>'sn_'+snFarm+'_'+$('#snY').value+'-'+String($('#snMo').value).padStart(2,'0');
+function snLoad(){snEdit=structuredClone(sal[snKey()]?.rows||[]);if(!snEdit.length)snEdit=[{out:'',sal:'',outD:'',inn:'',inD:'',note:''}];snDirty=false;snRender()}
+function snRender(){if(!$('#snT'))return;
+  $('#snPick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" class="${id===snFarm?'on':''}" style="--c:var(--${id})">${esc(nm(id))}</button>`).join('');
+  $('#snTitle').textContent='ملاحظات الرواتب — '+nm(snFarm)+' — '+$('#snMo').value+'/'+$('#snY').value+(sal[snKey()]?'':' (غير محفوظة)');
+  const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';const inp=(k,i,v,w,t)=>`<input class="sn-i" data-k="${k}" data-i="${i}" value="${esc(v)}" ${t?'inputmode="numeric"':''} style="width:${w}px;max-width:none">`;
+  let T1=0,T2=0;
+  $('#snT').innerHTML=`<thead><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل (استلم مكانه)</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th><th></th></tr></thead><tbody>`+
+    snEdit.map((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;return`<tr><td class="c">${i+1}</td><td>${inp('out',i,r.out,150)}</td><td>${inp('sal',i,r.sal,70,1)}</td><td>${inp('outD',i,r.outD,50,1)}</td><td class="c"><b class="sn-a" data-i="${i}">${a===''?'':fmt(a)}</b></td><td>${inp('inn',i,r.inn,150)}</td><td>${inp('inD',i,r.inD,50,1)}</td><td class="c"><b class="sn-b" data-i="${i}">${b===''?'':fmt(b)}</b></td><td>${inp('note',i,r.note,160)}</td><td><button class="ghost sn-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`}).join('')+
+    `<tr style="font-weight:700;background:var(--bg)"><td colspan="4">الإجمالي</td><td class="c sn-t1">${fmt(T1)}</td><td colspan="2"></td><td class="c sn-t2">${fmt(T2)}</td><td colspan="2"></td></tr></tbody>`}
+{const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  $('#snMo').innerHTML=MN.map((n,i)=>`<option value="${i+1}">${i+1} - ${n}</option>`).join('');const y0=+today().slice(0,4);
+  $('#snY').innerHTML=[...Array(6)].map((_,i)=>y0-2+i).map(y=>`<option value="${y}">${y}</option>`).join('');$('#snMo').value=+today().slice(5,7);$('#snY').value=y0;
+  ['#snMo','#snY'].forEach(k=>$(k).addEventListener('change',snLoad))}
+$('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad()});
+$('#snT').addEventListener('input',e=>{const x=e.target.closest('.sn-i');if(!x)return;snEdit[+x.dataset.i][x.dataset.k]=x.value;snDirty=true;
+  const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';let T1=0,T2=0;
+  snEdit.forEach((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;const ea=$('#snT .sn-a[data-i="'+i+'"]'),eb=$('#snT .sn-b[data-i="'+i+'"]');if(ea)ea.textContent=a===''?'':fmt(a);if(eb)eb.textContent=b===''?'':fmt(b)});
+  $('#snT .sn-t1').textContent=fmt(T1);$('#snT .sn-t2').textContent=fmt(T2)});
+$('#snT').addEventListener('click',e=>{const b=e.target.closest('.sn-x');if(!b)return;snEdit.splice(+b.dataset.i,1);snDirty=true;snRender()});
+$('#snAdd').addEventListener('click',()=>{snEdit.push({out:'',sal:'',outD:'',inn:'',inD:'',note:''});snRender()});
+$('#snSave').addEventListener('click',async()=>{const m=$('#snMsg'),rows=snEdit.filter(r=>Object.values(r).some(v=>String(v).trim()));m.className='msg';m.textContent='جارٍ الحفظ…';
+  try{await setDoc(doc(db,'salaries',snKey()),{farm:snFarm,kind:'notes',month:snKey().slice(-7),rows,by:auth.currentUser.email,at:new Date().toISOString()});snDirty=false;m.className='msg ok';m.textContent='تم حفظ ملاحظات الرواتب.'}
+  catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+(x.code||x.message)}});
+$('#snPr').addEventListener('click',()=>{const due=(a,d)=>num(a)&&num(d)?fmt(Math.round(num(a)/30*num(d))):'';
+  const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ملاحظات الرواتب</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:13pt}td,th{border:1.2px solid #000;padding:6px;text-align:center}th{background:#ddd}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
+  <h2>ملاحظات الرواتب — ${esc(nm(snFarm))} — شهر ${$('#snMo').value}/${$('#snY').value}</h2><table><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th></tr>
+  ${snEdit.filter(r=>Object.values(r).some(v=>String(v).trim())).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.out)}</td><td>${esc(r.sal)}</td><td>${esc(r.outD)}</td><td>${due(r.sal,r.outD)}</td><td>${esc(r.inn)}</td><td>${esc(r.inD)}</td><td>${due(r.sal,r.inD)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
+  const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
+function renderSalAll(){if(!snDirty)snLoad();const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
   const rows=IDS.map(id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]),S=salSums(r);G.b+=S.b;G.c+=S.c;G.t+=S.t;G.n+=r.length;return `<tr><td><b>${esc(nm(id))}</b></td><td class="c">${r.length}</td><td class="c">${fmt(S.b)}</td><td class="c">${fmt(S.c)}</td><td class="c"><b>${fmt(S.t)}</b></td></tr>`}).join('');
   $('#sAll').innerHTML=`<thead><tr><th>المزرعة</th><th>الموظفين</th><th>بنك</th><th>كاش</th><th>الإجمالي</th></tr></thead><tbody>${rows}<tr style="background:var(--bg)"><td><b>المجموع</b></td><td class="c"><b>${G.n}</b></td><td class="c"><b>${fmt(G.b)}</b></td><td class="c"><b>${fmt(G.c)}</b></td><td class="c"><b style="color:var(--green)">${fmt(G.t)}</b></td></tr></tbody>`}
 $('#pick6').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(salDirty&&!b.dataset.ok){$('#sMsg').className='msg bad';$('#sMsg').textContent='فيه تعديلات ما انحفظت — احفظ أولاً أو اضغط المزرعة مرة ثانية لتجاهلها.';b.dataset.ok='1';return}salFarm=b.dataset.id;$('#sMsg').textContent='';loadSal();renderSalAll()});
