@@ -1005,18 +1005,18 @@ $('#sX').addEventListener('click',()=>{const m=$('#sM').value||curMonth(),[y,mo]
   save(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),`رواتب-${m}.xls`);$('#sMsg').className='msg ok';$('#sMsg').textContent='تم تنزيل الملف (المزارع الثلاث مع خانة التوقيع).'});
 
 function salPrint(ids){const m=$('#sM').value||curMonth(),[y,mo]=m.split('-');
-  const page=id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]);
+  const page=id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]);const cnt=r.filter(x=>String(x.name).trim()||num(x.amount)).length+6,rh=Math.max(4.5,Math.min(9,205/cnt)),fs=Math.max(9,Math.min(14,rh*1.65));
     const g=(pay,t)=>{const L=r.filter(x=>(x.pay==='cash')===(pay==='cash')&&(String(x.name).trim()||num(x.amount)));
       return `<tr class="sec"><td colspan="4">${t}</td></tr>`+L.map((x,k)=>`<tr><td>${k+1}</td><td class="nm">${esc(x.name)}</td><td>${fmt(num(x.amount))}</td><td></td></tr>`).join('')+`<tr class="tot"><td></td><td>الإجمالي</td><td>${fmt(L.reduce((a,x)=>a+num(x.amount),0))}</td><td></td></tr>`};
-    return `<div class="pg"><h2>رواتب شهر ${+mo}/${y} — بنك ونقداً</h2><h3>${esc(nm(id))}</h3><table><colgroup><col style="width:8%"><col style="width:44%"><col style="width:20%"><col style="width:28%"></colgroup>
+    return `<div class="pg" style="--rh:${rh.toFixed(2)}mm;--fs:${fs.toFixed(1)}pt"><h2>رواتب شهر ${+mo}/${y} — بنك ونقداً</h2><h3>${esc(nm(id))}</h3><table><colgroup><col style="width:8%"><col style="width:44%"><col style="width:20%"><col style="width:28%"></colgroup>
       <tr class="hd"><td>م</td><td>الاسم</td><td>الراتب</td><td>التوقيع</td></tr>${g('bank','بنك')}${g('cash','كاش')}<tr class="gt"><td></td><td>إجمالي المزرعة</td><td>${fmt(salSums(r).t)}</td><td></td></tr></table></div>`};
   const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>رواتب ${m}</title><style>
     @page{size:A4 portrait;margin:12mm}body{margin:0;font-family:Arial,Tahoma,sans-serif;color:#000;background:#fff}
     .pg{break-after:page;page-break-after:always;padding:4mm}.pg:last-child{break-after:auto;page-break-after:auto}
     h2{text-align:center;margin:0 0 2mm;font-size:20pt}h3{text-align:center;margin:0 0 5mm;font-size:17pt;text-decoration:underline}
-    table{width:100%;border-collapse:collapse;font-size:13pt}td{border:1.5px solid #000;text-align:center;padding:3px 4px;height:7mm}
+    table{width:100%;border-collapse:collapse;font-size:var(--fs)}td{border:1.2px solid #000;text-align:center;padding:0 4px;height:var(--rh);line-height:1.1}.pg{box-sizing:border-box}
     td.nm{text-align:right;padding-right:8px}.hd td{font-weight:bold;background:#d9d9d9}.sec td{font-weight:bold;background:#eee;text-align:right;padding-right:8px}
-    .tot td{font-weight:bold}.gt td{font-weight:bold;background:#d9d9d9;font-size:15pt}
+    .tot td{font-weight:bold}.gt td{font-weight:bold;background:#d9d9d9}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media screen{.pg{max-width:800px;margin:12px auto;border-bottom:2px dashed #999}}
   </style></head><body>${ids.map(page).join('')}<script>setTimeout(function(){try{window.print()}catch(e){}},500)<\/script></body></html>`;
   const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u}
@@ -1034,7 +1034,8 @@ function renderSettings(){renderAccounts();if(!admin)return;
       <button type="button" class="ghost nc-open">بدء دورة جديدة</button></div>
     <div class="nc hide card" style="border-color:var(--red);display:grid;gap:10px;padding:12px"><b>بدء الدورة رقم ${cyc(id)+1}</b>
       <div class="note">بيتحفظ ملخص الدورة ${cyc(id)} (النفوق والعلف والأوزان) في «سجل الدورات»، وتتصفّر الأرصدة للدورة الجديدة. السجلات القديمة ما تنحذف.</div>
-      <div class="two"><label>تاريخ استلام الدورة الجديدة<input type="date" class="nc-d" value="${today()}"></label><label>الطيور المستلمة (الإجمالي)<input type="number" min="0" class="nc-b"></label></div>
+      <div class="two"><label>بداية الدورة ${cyc(id)} (المنتهية)<input type="date" class="nc-s" value="${esc(farmStart(id)||'')}"></label><label>نهاية الدورة ${cyc(id)} (آخر يوم)<input type="date" class="nc-e" value="${esc(cycleSummary(id).end||today())}"></label></div>
+      <div class="two"><label>بداية الدورة ${cyc(id)+1} (الجديدة — تاريخ الاستلام)<input type="date" class="nc-d" value="${today()}"></label><label>الطيور المستلمة (الإجمالي)<input type="number" min="0" class="nc-b"></label></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn nc-go" style="background:var(--red)">تأكيد بدء الدورة الجديدة</button><button type="button" class="ghost nc-x">إلغاء</button></div><div class="msg nc-m"></div></div>
     <div class="two"><label>اسم المزرعة<input class="s-name" value="${esc(f.name)}" maxlength="40"></label><label>عدد العنابر<input type="number" min="1" max="50" class="s-count" value="${sl.length}"></label></div>
     <div class="two"><label>الطيور المستلمة (الإجمالي)<input type="number" min="0" class="s-rec" value="${+f.birds||''}"></label><label>بداية التسجيل في البرنامج<input type="date" class="s-open" value="${esc(f.openDate||'')}"></label></div>
@@ -1056,12 +1057,15 @@ $('#sf').addEventListener('click',async e=>{const fs=e.target.closest('fieldset'
   if(e.target.closest('.nc-x')){box.classList.add('hide');return}
   if(!e.target.closest('.nc-go'))return;
   const m=fs.querySelector('.nc-m'),d=fs.querySelector('.nc-d').value,b=Math.round(num(fs.querySelector('.nc-b').value));
-  if(!d){m.className='msg nc-m bad';m.textContent='اختر تاريخ الاستلام.';return}
-  const sum=cycleSummary(id),out=readSettings(),n=shedList(id).length,newNo=cyc(id)+1;
+  const cs=fs.querySelector('.nc-s').value,ce=fs.querySelector('.nc-e').value;
+  if(!d||!cs||!ce){m.className='msg nc-m bad';m.textContent='اكتب تاريخ بداية ونهاية الدورة المنتهية، وتاريخ بداية الدورة الجديدة.';return}
+  if(ce<cs){m.className='msg nc-m bad';m.textContent='تاريخ النهاية قبل تاريخ البداية.';return}
+  if(d<=ce){m.className='msg nc-m bad';m.textContent='بداية الدورة الجديدة لازم تكون بعد نهاية الدورة المنتهية.';return}
+  const sum={...cycleSummary(id),start:cs,end:ce,days:dayDiff(ce,cs)+1},out=readSettings(),n=shedList(id).length,newNo=cyc(id)+1;
   out[id]={...out[id],cycle:newNo,cycleStart:d,history:[...(farms[id].history||[]),sum],birds:b,start:d,openDate:d,
     sheds:[...Array(n)].map(()=>({birds:0,feed0:0,start:d}))};
   m.className='msg nc-m';m.textContent='جارٍ بدء الدورة…';
-  try{await setDoc(doc(db,'settings','farms'),out);IDS.forEach(i=>farms[i]={...farms[i],...out[i]});document.activeElement?.blur();renderSettings();const sm=$('#smsg');sm.className='msg ok';sm.textContent=`بدأت الدورة رقم ${newNo} لـ${nm(id)}. اكتب الآن طيور كل عنبر في جدول العنابر واضغط حفظ الإعدادات.`}
+  try{await setDoc(doc(db,'settings','farms'),out);IDS.forEach(i=>farms[i]={...farms[i],...out[i]});document.activeElement?.blur();renderSettings();const sm=$('#smsg');sm.className='msg ok';sm.textContent=`انحفظت الدورة ${newNo-1} (من ${dshort(cs)} إلى ${dshort(ce)})، وبدأت الدورة رقم ${newNo} لـ${nm(id)} من ${dshort(d)}. اكتب الآن طيور كل عنبر في جدول العنابر واضغط حفظ الإعدادات.`}
   catch(x){m.className='msg nc-m bad';m.textContent='تعذّر الحفظ.'}});
 $('#sf').addEventListener('change',e=>{if(!e.target.classList.contains('s-count'))return;const tmp=readSettings();IDS.forEach(i=>farms[i]={...farms[i],...tmp[i]});renderSettings()});
 $('#sf').addEventListener('input',e=>{const fs=e.target.closest('fieldset');if(!fs||e.target.classList.contains('s-count'))return;
