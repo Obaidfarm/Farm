@@ -271,6 +271,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
       </div>
       <div class="card" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
         <label style="min-width:150px">طباعة الصفحات<select id="pmF"><option value="all">المزارع الثلاث</option><option value="f1">خليص</option><option value="f2">رابغ</option><option value="f3">قديد</option></select></label>
+        <label style="min-width:150px">الدورة<select id="pmC"></select></label>
         <label style="min-width:150px">من<input type="date" id="pmA"></label>
         <label style="min-width:150px">إلى<input type="date" id="pmB"></label>
         <button class="btn" id="pmGo" type="button">🖨 طباعة النفوق</button><button class="btn" id="pmGoF" type="button">🖨 طباعة علف العنابر</button>
@@ -297,6 +298,14 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
       <h2>سجل الدورات</h2>
       <div class="card"><div class="scroll"><table class="sheds" id="cycT"></table></div>
         <div style="margin-top:10px"><button class="ghost" type="button" id="cycX">تنزيل سجل الدورات Excel</button> <span class="msg" id="cycM"></span></div></div>
+      <h2>عرض دورة سابقة</h2>
+      <div class="card">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><label style="min-width:150px">المزرعة<select id="pvF"><option value="f1">خليص</option><option value="f2">رابغ</option><option value="f3">قديد</option></select></label>
+          <label style="min-width:150px">الدورة<select id="pvC"></select></label></div>
+        <div id="pvSum" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <div class="scroll" style="max-height:480px;overflow:auto"><table class="sheds" id="pvT" style="font-size:14px"></table></div>
+        <p class="note" style="margin:8px 0 0">لطباعة صفحات النفوق أو العلف لدورة سابقة: من «طباعة الصفحات» فوق، اختر المزرعة ثم الدورة.</p>
+      </div>
       <h2>كل السجلات (الدورة الحالية)</h2>
       <div class="card">
         <div class="tabs" id="flt"></div>
@@ -390,7 +399,12 @@ const toEn=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf
 const num=v=>{if(v===''||v==null)return 0;const n=+String(toEn(v)).replace(/[,٬\s]/g,'');return isFinite(n)?n:0};
 
 /* ---------- farm / shed model ---------- */
-function shedList(id){const f=farms[id],n=Math.max(1,Math.min(50,Math.round(+f.shedCount||10)));
+/* إعدادات المزرعة حسب التاريخ: لو التاريخ في دورة سابقة نستخدم إعداداتها المحفوظة */
+function histFor(id,date){const cs=cycStart(id);if(!cs||!date||date>=cs)return null;
+  return (farms[id].history||[]).find(h=>h.cfg&&h.start&&date>=h.start&&date<=(h.end||cs))||null}
+function cfgAt(id,date){const h=histFor(id,date);return h?{...farms[id],...h.cfg,cycle:h.cycle,cycleStart:h.start}:farms[id]}
+const snapCfg=f=>({birds:+f.birds||0,start:f.start||'',openDate:f.openDate||'',shedCount:f.shedCount,unit:f.unit||'كيس',sheds:structuredClone(f.sheds||[])});
+function shedList(id,f=farms[id]){const n=Math.max(1,Math.min(50,Math.round(+f.shedCount||10)));
   return [...Array(n)].map((_,k)=>({birds:+(f.sheds?.[k]?.birds)||0,feed0:+(f.sheds?.[k]?.feed0??DEF[id].sheds?.[k]?.feed0)||0,start:f.sheds?.[k]?.start||f.start||''}))}
 const unitOf=id=>farms[id].unit||'كيس';
 const BASE_CYC={f1:19,f2:25,f3:23};
@@ -406,11 +420,11 @@ const shedTotal=x=>num(x?.n)+num(x?.m)+num(x?.i);
 /* feed balance anchor (from the 22/11 reports) — used only where the shed's starting feed is missing */
 const FEED_ANCHOR={date:'2026-11-22',f2:[67,68,68,72,72,70,70,66,67,68,65,72],f3:[66,64,39,66,73,97,98,117,107,92]};
 function shedNet(id,k,upto,od){let t=0;for(const en of entries)if(en.farm===id&&en.date<=upto&&(!od||en.date>=od))t+=num(en.sheds?.[k]?.r)-num(en.sheds?.[k]?.f);return t}
-function shedRows(id,date){const sl=shedList(id),e=entryOf(id,date);
+function shedRows(id,date){const F=cfgAt(id,date),H=F!==farms[id],sl=shedList(id,F),e=entryOf(id,date),OD=F.openDate||'',CE=H?(histFor(id,date).end||date):null;
   return sl.map((s,k)=>{const x=e?.sheds?.[k];
-    let cum=0,fin=0,fout=0;const od=openDate(id)||s.start;for(const en of entries)if(en.farm===id&&en.date<=date&&(!od||en.date>=od)){cum+=shedTotal(en.sheds?.[k]);fin+=num(en.sheds?.[k]?.r);fout+=num(en.sheds?.[k]?.f)}
+    let cum=0,fin=0,fout=0;const od=OD||s.start;for(const en of entries)if(en.farm===id&&en.date<=date&&(!od||en.date>=od)){cum+=shedTotal(en.sheds?.[k]);fin+=num(en.sheds?.[k]?.r);fout+=num(en.sheds?.[k]?.f)}
     return{no:k+1,old:s.start&&date>=s.start?dayDiff(date,s.start)+1:null,n:x?.n??null,m:x?.m??null,i:x?.i??null,
-      r:x?.r??null,f:x?.f??null,feedRem:(()=>{const A=FEED_ANCHOR[id]?.[k];if(!s.feed0&&A!=null&&cyc(id)===BASE_CYC[id])return Math.round((A+(fin-fout)-shedNet(id,k,FEED_ANCHOR.date,od))*100)/100;return s.feed0||fin||fout?Math.round((s.feed0+fin-fout)*100)/100:null})(),total:x?shedTotal(x):null,balance:s.birds&&(!openDate(id)||date>=openDate(id))?s.birds-cum:null}})}
+      r:x?.r??null,f:x?.f??null,feedRem:(()=>{const A=FEED_ANCHOR[id]?.[k];if(!s.feed0&&A!=null&&(+F.cycle||BASE_CYC[id])===BASE_CYC[id])return Math.round((A+(fin-fout)-shedNet(id,k,FEED_ANCHOR.date,od))*100)/100;return s.feed0||fin||fout?Math.round((s.feed0+fin-fout)*100)/100:null})(),total:x?shedTotal(x):null,balance:s.birds&&(!OD||date>=OD)?s.birds-cum:null}})}
 
 /* ---------- auth ---------- */
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#lmsg');m.className='msg';m.textContent='جارٍ الدخول…';
@@ -428,11 +442,11 @@ onAuthStateChanged(auth,async u=>{unsubs.forEach(f=>f());notedIds=null;hiSeen=nu
   $('#pickWrap').classList.toggle('hide',!admin);$('#pickWrap2').classList.toggle('hide',!admin);$('#pickWrap3').classList.toggle('hide',!admin);$('#pickWrap4').classList.toggle('hide',!admin);$('#pick5').classList.toggle('hide',!admin);$('#pickWrap8').classList.toggle('hide',!admin);
   cur=myFarm||cur;invFarm=myFarm||invFarm;$('#invPickWrap').classList.toggle('hide',!admin);
   $('#whoami').textContent=(owner?'المدير':admin?'المشرف':nm(myFarm))+' · '+u.email;
-  all();renderShedForm();renderFeedForm();start();if(admin)startChicks();if(owner)startSalaries();show();setTimeout(notesWatch,0);});
+  all();renderShedForm();renderFeedForm();start();if(admin)startChicks();if(owner){startSalaries();setTimeout(fixHist,5000)}show();setTimeout(notesWatch,0);});
 
 function start(){
   $('#conn').className='msg';$('#conn').textContent='جارٍ تحميل البيانات…';
-  const onFarms=sn=>{if(!sn.exists()&&sn.metadata?.fromCache){settingsOK=true;return}setWarn(sn.exists()?'':'تنبيه: إعدادات المزارع (أعداد الطيور والأسماء) غير موجودة في قاعدة البيانات. افتح الإعدادات وأدخلها ثم احفظ.');settingsOK=true;if(sn.exists()){const v=sn.data();IDS.forEach(id=>{const vv={...(v[id]||{})};const lost=!(+vv.birds)&&!(vv.sheds||[]).some(x=>+x.birds>0);if(lost){delete vv.sheds;delete vv.birds;delete vv.openDate}if(!vv.name||vv.name===({f1:'Khulies 5',f2:'Rabig 3',f3:'Guided 4'})[id])delete vv.name;farms[id]={...DEF[id],...vv};const sv=v[id]?.sheds;if(sv&&sv.map(x=>x.start+',').join('')===OLD_DATES[id])farms[id].sheds=sv.map((x,k)=>({...x,start:DEF[id].sheds[k]?.start||x.start}))})}
+  const onFarms=sn=>{if(!sn.exists()&&sn.metadata?.fromCache){settingsOK=true;return}setWarn(sn.exists()?'':'تنبيه: إعدادات المزارع (أعداد الطيور والأسماء) غير موجودة في قاعدة البيانات. افتح الإعدادات وأدخلها ثم احفظ.');settingsOK=true;if(sn.exists()){const v=sn.data();IDS.forEach(id=>{const vv={...(v[id]||{})};const lost=!vv.sheds&&!(+vv.birds)&&!vv.cycleStart;if(lost){delete vv.birds;delete vv.openDate}if(!vv.name||vv.name===({f1:'Khulies 5',f2:'Rabig 3',f3:'Guided 4'})[id])delete vv.name;farms[id]={...DEF[id],...vv};const sv=v[id]?.sheds;if(sv&&sv.map(x=>x.start+',').join('')===OLD_DATES[id])farms[id].sheds=sv.map((x,k)=>({...x,start:DEF[id].sheds[k]?.start||x.start}))})}
     $('#whoami').textContent=(owner?'المدير':admin?'المشرف':nm(myFarm))+' · '+(auth.currentUser?.email||'');
     all();if(!document.activeElement?.closest('#f'))renderShedForm();if(!document.activeElement?.closest('#f2'))renderFeedForm()};
   unsubs.push(onSnapshot(doc(db,'settings','farms'),onFarms,e=>{setWarn('تنبيه: تعذّر قراءة إعدادات المزارع ('+(e.code||e.message)+'). الأرقام المعروضة غير صحيحة — تأكد من قواعد Firebase.')}));
@@ -449,6 +463,12 @@ function start(){
     e=>showErr(e.code==='permission-denied'?'لا توجد صلاحية لقراءة البيانات (راجع قواعد Firestore).':e.message)));
 }
 
+/* ---------- إصلاح: حفظ إعدادات دورة خليص 19 في السجل (لأنها انتهت قبل ما نحفظ الإعدادات مع الدورة) ---------- */
+const FIX19={birds:408000,start:'2026-11-03',openDate:'2026-11-04',shedCount:15,unit:'كيس',
+  sheds:[27200,27200,27200,27200,26917,27200,28036,27119,27119,27972,27265,27219,27119,26619,26615].map((b,k)=>({birds:b,feed0:[217,197,197,197,197,197,197,201,201,201,202,202,222,202,202][k],start:k<5?'2026-11-03':k<10?'2026-11-04':'2026-11-05'}))};
+async function fixHist(){if(!owner)return;const H=farms.f1?.history||[],i=H.findIndex(h=>+h.cycle===19&&!h.cfg);if(i<0)return;
+  try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),hh=[...(v.f1?.history||[])],j=hh.findIndex(h=>+h.cycle===19&&!h.cfg);if(j<0)return;
+    hh[j]={...hh[j],cfg:FIX19};await setDoc(doc(db,'settings','farms'),{...v,f1:{...v.f1,history:hh}})}catch(e){}}
 /* ---------- settings warning ---------- */
 let settingsOK=false;
 function setWarn(t){let w=$('#setWarn');if(!w){w=document.createElement('div');w.id='setWarn';w.style.cssText='background:#fdecea;color:#a1251b;border:1px solid #f3b8b2;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:600;line-height:1.7';const app=$('#app');(app.querySelector('main')||app).prepend(w)}w.textContent=t;w.classList.toggle('hide',!t)}
@@ -602,7 +622,19 @@ function renderDailyPct(){if(!$('#dpT'))return;
       x.L.slice().reverse().map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.start)}</td><td class="c">${fmt(r.m)}</td><td class="c"><b>${p2(r.pct)}</b></td><td class="c">${p2(r.cumPct)}</td></tr>`).join('')+
       `<tr style="font-weight:700;background:var(--bg)"><td colspan="3">المتوسط اليومي</td><td class="c">${x.L.length?fmt(Math.round(x.L.reduce((a,r)=>a+r.m,0)/x.L.length)):'—'}</td><td class="c">${x.avg!=null?p2(x.avg):'—'}</td><td></td></tr></tbody>`}}
 $('#dpF').addEventListener('click',e=>{const b=e.target.closest('[data-dp]');if(!b)return;dpFarm=b.dataset.dp;renderDailyPct()});
-function renderCycles(){renderDailyPct();const R=cycRows();
+function renderPast(){if(!$('#pvT'))return;const id=$('#pvF').value,H=(farms[id].history||[]).slice().sort((a,b)=>b.cycle-a.cycle),sel=$('#pvC'),old=sel.value;
+  sel.innerHTML=H.length?H.map(h=>`<option value="${h.cycle}">الدورة ${h.cycle} (${dshort(h.start)} – ${dshort(h.end)})</option>`).join(''):'<option value="">ما فيه دورات منتهية</option>';
+  if([...sel.options].some(o=>o.value===old))sel.value=old;const h=H.find(x=>String(x.cycle)===sel.value);
+  if(!h){$('#pvSum').innerHTML='';$('#pvT').innerHTML='';return}
+  const E=entries.filter(e=>e.farm===id&&e.date>=h.start&&e.date<=h.end).sort((a,b)=>a.date.localeCompare(b.date));const rec=+h.received||+h.cfg?.birds||0;let cum=0;
+  const rows=E.map(e=>{const m=+e.mortality||0;cum+=m;const R=shedRows(id,e.date),bal=R.every(r=>r.balance!=null)?R.reduce((a,r)=>a+r.balance,0):(rec?rec-cum:null);
+    return{date:e.date,age:dayDiff(e.date,h.start)+1,m,bal,feed:R.reduce((a,r)=>a+num(r.f),0),cp:rec?cum/rec*100:null}});
+  $('#pvSum').innerHTML=[['الدورة',h.cycle],['من',dshort(h.start)],['إلى',dshort(h.end)],['الأيام',h.days||rows.length],['المستلم',fmt(rec)],['النفوق',fmt(h.mort??cum)+(h.pct!=null?' ('+fmt(h.pct,2)+'%)':'')],['المتبقي',fmt(h.alive??(rec-cum))],['علف العنابر',fmt(h.feedBags||0)+' '+(h.cfg?.unit||'كيس')],['فواتير العلف',fmt(h.feedT||0,2)+' طن']]
+    .map(([k,v])=>`<div class="note">${k}<b style="display:block;font-size:18px;color:var(--ink)">${v}</b></div>`).join('');
+  $('#pvT').innerHTML=`<thead><tr><th>التاريخ</th><th>العمر</th><th>النفوق</th><th>المتبقي</th><th>العلف المستهلك</th><th>النفوق التراكمي</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.m)}</td><td class="c">${r.bal!=null?fmt(r.bal):'—'}</td><td class="c">${fmt(r.feed,2)}</td><td class="c">${r.cp!=null?fmt(r.cp,2)+'%':'—'}</td></tr>`).join('')+'</tbody>'}
+$('#pvF').addEventListener('change',()=>{$('#pvC').value='';renderPast()});$('#pvC').addEventListener('change',renderPast);
+function renderCycles(){renderDailyPct();renderPast();const R=cycRows();
   $('#cycT').innerHTML=`<thead><tr>${CYC_HEAD.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`+R.map(r=>`<tr>${r.map((v,k)=>`<td class="c">${typeof v==='number'?fmt(v,k>=8?2:0):esc(v)}</td>`).join('')}</tr>`).join('')+'</tbody>'}
 function renderDash(){if(!admin)return;renderAccounts();if(!$('#pmA').value)pmDefaults();renderCycles();let T={birds:0,mort:0,alive:0,feed:0};
   $('#cards').innerHTML=IDS.map(id=>{const s=stats(id);T.birds+=s.birds;T.mort+=s.mort;T.alive+=s.alive;T.feed+=s.feed;
@@ -640,12 +672,16 @@ function reportData(id,date){const rows=shedRows(id,date),e=entryOf(id,date),z=v
   const hasB=rows.some(r=>r.balance!=null);
   const dd=new Date(date+'T12:00:00');return{name:nm(id),day:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][dd.getDay()],dateStr:`${date.slice(8,10)}/${date.slice(5,7)}/${date.slice(0,4)}`,title:`${nm(id)} - ${dTitle(date)}`,body,total:['Total',sum(1)||'',e?sum(2):'',e?sum(3):'',e?sum(4):'',e?sum(5):'',hasB?sum(6):''],feed:e?e.feed:'',notes:e?.notes||'',has:!!e}}
 const HEAD=['No.of shed','old','night','morning','isolation','total','balance'];
-function pmDefaults(){const f=$('#pmF').value,ids=f==='all'?IDS:[f];
+function pmCycles(){const f=$('#pmF').value,ids=f==='all'?IDS:[f],sel=$('#pmC'),old=sel.value;
+  const nos=[...new Set(ids.flatMap(id=>(farms[id].history||[]).map(h=>+h.cycle)))].sort((a,b)=>b-a);
+  sel.innerHTML='<option value="">الدورة الحالية</option>'+(f==='all'?'':nos.map(n=>`<option value="${n}">الدورة ${n}</option>`).join(''));if([...sel.options].some(o=>o.value===old))sel.value=old}
+function pmDefaults(){const f=$('#pmF').value,ids=f==='all'?IDS:[f];pmCycles();const c=$('#pmC').value;
+  if(c&&f!=='all'){const h=(farms[f].history||[]).find(x=>+x.cycle===+c);if(h){$('#pmA').value=h.start||'';$('#pmB').value=h.end||'';return}}
   const st=entries.filter(e=>ids.includes(e.farm)&&inCycle(e.farm,e.date)).map(e=>e.date).sort()[0]||ids.map(id=>cycStart(id)||farmStart(id)).filter(Boolean).sort()[0]||today();$('#pmA').value=st;$('#pmB').value=today()}
-let pmTouched=false;$('#pmF').addEventListener('change',()=>{pmTouched=false;pmDefaults()});['#pmA','#pmB'].forEach(k=>$(k).addEventListener('change',()=>pmTouched=true));
+let pmTouched=false;$('#pmF').addEventListener('change',()=>{pmTouched=false;$('#pmC').value='';pmDefaults()});$('#pmC').addEventListener('change',()=>{pmTouched=false;pmDefaults()});['#pmA','#pmB'].forEach(k=>$(k).addEventListener('change',()=>pmTouched=true));
 function pmPrint(kind){const m=$('#pmM');if(!$('#pmA').value||!pmTouched)pmDefaults();
   const f=$('#pmF').value,ids=f==='all'?IDS:[f],a=$('#pmA').value,b=$('#pmB').value||today();
-  const days=[...new Set(entries.filter(e=>ids.includes(e.farm)&&e.date>=a&&e.date<=b&&inCycle(e.farm,e.date)).map(e=>e.date))].sort();
+  const pc=$('#pmC').value,days=[...new Set(entries.filter(e=>ids.includes(e.farm)&&e.date>=a&&e.date<=b&&(pc||inCycle(e.farm,e.date))).map(e=>e.date))].sort();
   const cell=v=>`<td>${v===''||v==null?'':esc(typeof v==='number'?fmt(v,2):v)}</td>`;
   const pages=[];for(const id of ids)for(const d of days){if(!entryOf(id,d))continue;const R=reportData(id,d);let H,body,tot,nt='';
     if(kind==='feed'){const rows=shedRows(id,d);H=['No.of shed','received','consumed','remaining'];
@@ -1161,7 +1197,7 @@ $('#sf').addEventListener('click',async e=>{const fs=e.target.closest('fieldset'
   if(!d||!cs||!ce){m.className='msg nc-m bad';m.textContent='اكتب تاريخ بداية ونهاية الدورة المنتهية، وتاريخ بداية الدورة الجديدة.';return}
   if(ce<cs){m.className='msg nc-m bad';m.textContent='تاريخ النهاية قبل تاريخ البداية.';return}
   if(d<=ce){m.className='msg nc-m bad';m.textContent='بداية الدورة الجديدة لازم تكون بعد نهاية الدورة المنتهية.';return}
-  const sum={...cycleSummary(id),start:cs,end:ce,days:dayDiff(ce,cs)+1},out=readSettings(),n=shedList(id).length,newNo=cyc(id)+1;
+  const sum={...cycleSummary(id),start:cs,end:ce,days:dayDiff(ce,cs)+1,cfg:snapCfg(farms[id])},out=readSettings(),n=shedList(id).length,newNo=cyc(id)+1;
   out[id]={...out[id],cycle:newNo,cycleStart:d,history:[...(farms[id].history||[]),sum],birds:b,start:d,openDate:d,
     sheds:[...Array(n)].map(()=>({birds:0,feed0:0,start:d}))};
   m.className='msg nc-m';m.textContent='جارٍ بدء الدورة…';
