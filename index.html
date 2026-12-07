@@ -232,6 +232,12 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" type="button" id="snAdd">+ إضافة ملاحظة</button></div></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="snSave">حفظ الملاحظات</button><button class="ghost" type="button" id="snPr">🖨 طباعة</button></div>
       <div class="msg" id="snMsg"></div>
+      <h2 id="icTitle" style="margin-top:22px">حوافز الدورة للعمال المسافرين</h2>
+      <div class="card scroll"><div class="note" style="margin-bottom:8px">سجّل العامل اللي استلم حوافز الدورة قبل سفره. لو اشترك اثنين في حافز واحد، اكتب كل واحد في سطر مع اسم شريكه، واكتب نصيبه بيدك.</div>
+        <label style="max-width:220px;margin-bottom:8px">قيمة الحافز الكامل<input id="icFull" inputmode="numeric" value="400"></label>
+        <table class="sheds" id="icT" style="font-size:14px"></table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" type="button" id="icAdd">+ إضافة عامل</button><button class="btn" type="button" id="icSave">حفظ الحوافز</button><button class="ghost" type="button" id="icPr">🖨 طباعة</button></div>
+        <div class="msg" id="icMsg"></div></div>
     </section>
 
     <section class="view" id="v-salaries">
@@ -1007,7 +1013,7 @@ function snRender(){if(!$('#snT'))return;
   $('#snMo').innerHTML=MN.map((n,i)=>`<option value="${i+1}">${i+1} - ${n}</option>`).join('');const y0=+today().slice(0,4);
   $('#snY').innerHTML=[...Array(6)].map((_,i)=>y0-2+i).map(y=>`<option value="${y}">${y}</option>`).join('');$('#snMo').value=+today().slice(5,7);$('#snY').value=y0;
   ['#snMo','#snY'].forEach(k=>$(k).addEventListener('change',snLoad))}
-$('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad()});
+$('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad();icLoad()});
 $('#snT').addEventListener('input',e=>{const x=e.target.closest('.sn-i');if(!x)return;snEdit[+x.dataset.i][x.dataset.k]=x.value;snDirty=true;
   const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';let T1=0,T2=0;
   snEdit.forEach((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;const ea=$('#snT .sn-a[data-i="'+i+'"]'),eb=$('#snT .sn-b[data-i="'+i+'"]');if(ea)ea.textContent=a===''?'':fmt(a);if(eb)eb.textContent=b===''?'':fmt(b)});
@@ -1022,7 +1028,29 @@ $('#snPr').addEventListener('click',()=>{const due=(a,d)=>num(a)&&num(d)?fmt(Mat
   <h2>ملاحظات الرواتب — ${esc(nm(snFarm))} — شهر ${$('#snMo').value}/${$('#snY').value}</h2><table><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th></tr>
   ${snEdit.filter(r=>Object.values(r).some(v=>String(v).trim())).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.out)}</td><td>${esc(r.sal)}</td><td>${esc(r.outD)}</td><td>${due(r.sal,r.outD)}</td><td>${esc(r.inn)}</td><td>${esc(r.inD)}</td><td>${due(r.sal,r.inD)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
   const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
-function renderSalAll(){if(!snDirty)snLoad();const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
+/* ---------- incentives of travelling workers ---------- */
+let icEdit=[],icDirty=false,icFarm=null;const icKey=()=>'inc_'+snFarm;
+const icBlank=()=>({_:0,name:'',partner:'',days:'',cdays:'',cycle:String(cyc(snFarm)),amount:String(num($('#icFull')?.value)||400),date:today(),travel:'',note:''});
+function icLoad(){icFarm=snFarm;icEdit=structuredClone(sal[icKey()]?.rows||[]);if(!icEdit.length)icEdit=[icBlank()];icDirty=false;icRender()}
+function icRender(){if(!$('#icT'))return;$('#icTitle').textContent='حوافز الدورة للعمال المسافرين — '+nm(snFarm);
+  const inp=(k,i,v,w,t)=>`<input class="ic-i" data-k="${k}" data-i="${i}" value="${esc(v)}" ${t==='n'?'inputmode="numeric"':''} ${t==='d'?'type="date"':''} style="width:${w}px;max-width:none">`;
+  $('#icT').innerHTML=`<thead><tr><th>م</th><th>اسم العامل</th><th>شريكه في الحافز</th><th>الدورة</th><th>مبلغ الحوافز</th><th>تاريخ الاستلام</th><th>تاريخ السفر</th><th>ملاحظة</th><th></th></tr></thead><tbody>`+
+    icEdit.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${inp('name',i,r.name,140)}</td><td>${inp('partner',i,r.partner||'',130)}</td><td>${inp('cycle',i,r.cycle,50,'n')}</td><td>${inp('amount',i,r.amount,80,'n')}</td><td>${inp('date',i,r.date,140,'d')}</td><td>${inp('travel',i,r.travel,140,'d')}</td><td>${inp('note',i,r.note,170)}</td><td><button class="ghost ic-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`).join('')+
+    `<tr style="font-weight:700;background:var(--bg)"><td colspan="4">الإجمالي</td><td class="c ic-t">${fmt(icEdit.reduce((a,r)=>a+num(r.amount),0))}</td><td colspan="4"></td></tr></tbody>`}
+$('#icT').addEventListener('input',e=>{const x=e.target.closest('.ic-i');if(!x)return;const i=+x.dataset.i,r=icEdit[i];r[x.dataset.k]=x.value;icDirty=true;
+$('#icT .ic-t').textContent=fmt(icEdit.reduce((a,r)=>a+num(r.amount),0))});
+$('#icT').addEventListener('click',e=>{const b=e.target.closest('.ic-x');if(!b)return;icEdit.splice(+b.dataset.i,1);icDirty=true;icRender()});
+$('#icAdd').addEventListener('click',()=>{icEdit.push(icBlank());icDirty=true;icRender()});
+$('#icSave').addEventListener('click',async()=>{const m=$('#icMsg'),rows=icEdit.filter(r=>String(r.name).trim()||num(r.amount));m.className='msg';m.textContent='جارٍ الحفظ…';
+  try{await setDoc(doc(db,'salaries',icKey()),{farm:snFarm,kind:'incentives',rows,by:auth.currentUser.email,at:new Date().toISOString()});icDirty=false;m.className='msg ok';m.textContent='تم حفظ الحوافز.'}
+  catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+(x.code||x.message)}});
+$('#icPr').addEventListener('click',()=>{const R=icEdit.filter(r=>String(r.name).trim()||num(r.amount));
+  const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>حوافز</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:13pt}td,th{border:1.2px solid #000;padding:6px;text-align:center}th{background:#ddd}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
+  <h2>حوافز الدورة للعمال المسافرين — ${esc(nm(snFarm))}</h2><table><tr><th>م</th><th>اسم العامل</th><th>شريكه</th><th>الدورة</th><th>مبلغ الحوافز</th><th>تاريخ الاستلام</th><th>تاريخ السفر</th><th>ملاحظة</th><th>التوقيع</th></tr>
+  ${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${esc(r.partner||'')}</td><td>${esc(r.cycle)}</td><td>${r.amount?fmt(num(r.amount)):''}</td><td>${esc(r.date)}</td><td>${esc(r.travel)}</td><td>${esc(r.note)}</td><td style="width:13%"></td></tr>`).join('')}
+  <tr><th colspan="4">الإجمالي</th><th>${fmt(R.reduce((a,r)=>a+num(r.amount),0))}</th><th colspan="4"></th></tr></table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
+  const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
+function renderSalAll(){if(!snDirty)snLoad();if(!icDirty||icFarm!==snFarm)icLoad();const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
   const rows=IDS.map(id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]),S=salSums(r);G.b+=S.b;G.c+=S.c;G.t+=S.t;G.n+=r.length;return `<tr><td><b>${esc(nm(id))}</b></td><td class="c">${r.length}</td><td class="c">${fmt(S.b)}</td><td class="c">${fmt(S.c)}</td><td class="c"><b>${fmt(S.t)}</b></td></tr>`}).join('');
   $('#sAll').innerHTML=`<thead><tr><th>المزرعة</th><th>الموظفين</th><th>بنك</th><th>كاش</th><th>الإجمالي</th></tr></thead><tbody>${rows}<tr style="background:var(--bg)"><td><b>المجموع</b></td><td class="c"><b>${G.n}</b></td><td class="c"><b>${fmt(G.b)}</b></td><td class="c"><b>${fmt(G.c)}</b></td><td class="c"><b style="color:var(--green)">${fmt(G.t)}</b></td></tr></tbody>`}
 $('#pick6').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(salDirty&&!b.dataset.ok){$('#sMsg').className='msg bad';$('#sMsg').textContent='فيه تعديلات ما انحفظت — احفظ أولاً أو اضغط المزرعة مرة ثانية لتجاهلها.';b.dataset.ok='1';return}salFarm=b.dataset.id;$('#sMsg').textContent='';loadSal();renderSalAll()});
