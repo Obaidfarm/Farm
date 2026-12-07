@@ -232,6 +232,11 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" type="button" id="snAdd">+ إضافة ملاحظة</button></div></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="snSave">حفظ الملاحظات</button><button class="ghost" type="button" id="snPr">🖨 طباعة</button></div>
       <div class="msg" id="snMsg"></div>
+      <h2 id="dcTitleS" style="margin-top:22px">خصومات الشهر</h2>
+      <div class="card scroll"><div class="note" style="margin-bottom:8px">اكتب اسم العامل والمبلغ اللي ينخصم منه هذا الشهر. لو كتبت الاسم مثل ما هو في جدول الرواتب، يطلع الخصم والصافي في طباعة الرواتب.</div>
+        <table class="sheds" id="ddT" style="font-size:14px"></table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" type="button" id="ddAdd">+ إضافة خصم</button><button class="btn" type="button" id="ddSave">حفظ الخصومات</button><button class="ghost" type="button" id="ddPr">🖨 طباعة</button></div>
+        <div class="msg" id="ddMsg"></div></div>
       <h2 id="icTitle" style="margin-top:22px">حوافز الدورة للعمال المسافرين</h2>
       <div class="card scroll"><div class="note" style="margin-bottom:8px">سجّل العامل اللي استلم حوافز الدورة قبل سفره. لو اشترك اثنين في حافز واحد، اكتب كل واحد في سطر مع اسم شريكه، واكتب نصيبه بيدك.</div>
         <label style="max-width:220px;margin-bottom:8px">قيمة الحافز الكامل<input id="icFull" inputmode="numeric" value="400"></label>
@@ -1012,8 +1017,8 @@ function snRender(){if(!$('#snT'))return;
 {const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   $('#snMo').innerHTML=MN.map((n,i)=>`<option value="${i+1}">${i+1} - ${n}</option>`).join('');const y0=+today().slice(0,4);
   $('#snY').innerHTML=[...Array(6)].map((_,i)=>y0-2+i).map(y=>`<option value="${y}">${y}</option>`).join('');$('#snMo').value=+today().slice(5,7);$('#snY').value=y0;
-  ['#snMo','#snY'].forEach(k=>$(k).addEventListener('change',snLoad))}
-$('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad();icLoad()});
+  ['#snMo','#snY'].forEach(k=>$(k).addEventListener('change',()=>{snLoad();ddLoad()}))}
+$('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad();ddLoad();icLoad()});
 $('#snT').addEventListener('input',e=>{const x=e.target.closest('.sn-i');if(!x)return;snEdit[+x.dataset.i][x.dataset.k]=x.value;snDirty=true;
   const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';let T1=0,T2=0;
   snEdit.forEach((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;const ea=$('#snT .sn-a[data-i="'+i+'"]'),eb=$('#snT .sn-b[data-i="'+i+'"]');if(ea)ea.textContent=a===''?'':fmt(a);if(eb)eb.textContent=b===''?'':fmt(b)});
@@ -1027,6 +1032,28 @@ $('#snPr').addEventListener('click',()=>{const due=(a,d)=>num(a)&&num(d)?fmt(Mat
   const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ملاحظات الرواتب</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:13pt}td,th{border:1.2px solid #000;padding:6px;text-align:center}th{background:#ddd}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
   <h2>ملاحظات الرواتب — ${esc(nm(snFarm))} — شهر ${$('#snMo').value}/${$('#snY').value}</h2><table><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th></tr>
   ${snEdit.filter(r=>Object.values(r).some(v=>String(v).trim())).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.out)}</td><td>${esc(r.sal)}</td><td>${esc(r.outD)}</td><td>${due(r.sal,r.outD)}</td><td>${esc(r.inn)}</td><td>${esc(r.inD)}</td><td>${due(r.sal,r.inD)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
+  const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
+/* ---------- monthly deductions ---------- */
+let ddEdit=[],ddDirty=false;const ddKey=()=>'ded_'+snKey().slice(3);
+const ddBlank=()=>({name:'',amount:'',reason:''});
+function ddLoad(){ddEdit=structuredClone(sal[ddKey()]?.rows||[]);if(!ddEdit.length)ddEdit=[ddBlank()];ddDirty=false;ddRender()}
+function ddRender(){if(!$('#ddT'))return;$('#dcTitleS').textContent='خصومات شهر '+$('#snMo').value+'/'+$('#snY').value+' — '+nm(snFarm)+(sal[ddKey()]?'':' (غير محفوظة)');
+  const names=(salRows(snFarm,ddKey().slice(-7))||[]).map(x=>String(x.name).trim()).filter(Boolean);
+  const inp=(k,i,v,w,t)=>`<input class="dd-i" data-k="${k}" data-i="${i}" value="${esc(v)}" ${t?'inputmode="numeric"':''} ${k==='name'?'list="ddNames"':''} style="width:${w}px;max-width:none">`;
+  $('#ddT').innerHTML=`<datalist id="ddNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><thead><tr><th>م</th><th>اسم العامل</th><th>مبلغ الخصم</th><th>السبب</th><th></th></tr></thead><tbody>`+
+    ddEdit.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${inp('name',i,r.name,170)}</td><td>${inp('amount',i,r.amount,90,1)}</td><td>${inp('reason',i,r.reason,220)}</td><td><button class="ghost dd-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`).join('')+
+    `<tr style="font-weight:700;background:var(--bg)"><td colspan="2">الإجمالي</td><td class="c dd-t">${fmt(ddEdit.reduce((a,r)=>a+num(r.amount),0))}</td><td colspan="2"></td></tr></tbody>`}
+$('#ddT').addEventListener('input',e=>{const x=e.target.closest('.dd-i');if(!x)return;ddEdit[+x.dataset.i][x.dataset.k]=x.value;ddDirty=true;$('#ddT .dd-t').textContent=fmt(ddEdit.reduce((a,r)=>a+num(r.amount),0))});
+$('#ddT').addEventListener('click',e=>{const b=e.target.closest('.dd-x');if(!b)return;ddEdit.splice(+b.dataset.i,1);ddDirty=true;ddRender()});
+$('#ddAdd').addEventListener('click',()=>{ddEdit.push(ddBlank());ddDirty=true;ddRender()});
+$('#ddSave').addEventListener('click',async()=>{const m=$('#ddMsg'),rows=ddEdit.filter(r=>String(r.name).trim()||num(r.amount));m.className='msg';m.textContent='جارٍ الحفظ…';
+  try{await setDoc(doc(db,'salaries',ddKey()),{farm:snFarm,kind:'deductions',month:ddKey().slice(-7),rows,by:auth.currentUser.email,at:new Date().toISOString()});ddDirty=false;m.className='msg ok';m.textContent='تم حفظ الخصومات.'}
+  catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+(x.code||x.message)}});
+$('#ddPr').addEventListener('click',()=>{const R=ddEdit.filter(r=>String(r.name).trim()||num(r.amount));
+  const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>خصومات</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:14pt}td,th{border:1.2px solid #000;padding:7px;text-align:center}th{background:#ddd}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
+  <h2>خصومات شهر ${$('#snMo').value}/${$('#snY').value} — ${esc(nm(snFarm))}</h2><table><tr><th>م</th><th>اسم العامل</th><th>مبلغ الخصم</th><th>السبب</th><th>التوقيع</th></tr>
+  ${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.amount?fmt(num(r.amount)):''}</td><td>${esc(r.reason)}</td><td style="width:20%"></td></tr>`).join('')}
+  <tr><th colspan="2">الإجمالي</th><th>${fmt(R.reduce((a,r)=>a+num(r.amount),0))}</th><th colspan="2"></th></tr></table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
   const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
 /* ---------- incentives of travelling workers ---------- */
 let icEdit=[],icDirty=false,icFarm=null;const icKey=()=>'inc_'+snFarm;
@@ -1050,7 +1077,7 @@ $('#icPr').addEventListener('click',()=>{const R=icEdit.filter(r=>String(r.name)
   ${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${esc(r.partner||'')}</td><td>${esc(r.cycle)}</td><td>${r.amount?fmt(num(r.amount)):''}</td><td>${esc(r.date)}</td><td>${esc(r.travel)}</td><td>${esc(r.note)}</td><td style="width:13%"></td></tr>`).join('')}
   <tr><th colspan="4">الإجمالي</th><th>${fmt(R.reduce((a,r)=>a+num(r.amount),0))}</th><th colspan="4"></th></tr></table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
   const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
-function renderSalAll(){if(!snDirty)snLoad();if(!icDirty||icFarm!==snFarm)icLoad();const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
+function renderSalAll(){if(!snDirty)snLoad();if(!ddDirty)ddLoad();if(!icDirty||icFarm!==snFarm)icLoad();const m=$('#sM').value||curMonth();let G={b:0,c:0,t:0,n:0};
   const rows=IDS.map(id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]),S=salSums(r);G.b+=S.b;G.c+=S.c;G.t+=S.t;G.n+=r.length;return `<tr><td><b>${esc(nm(id))}</b></td><td class="c">${r.length}</td><td class="c">${fmt(S.b)}</td><td class="c">${fmt(S.c)}</td><td class="c"><b>${fmt(S.t)}</b></td></tr>`}).join('');
   $('#sAll').innerHTML=`<thead><tr><th>المزرعة</th><th>الموظفين</th><th>بنك</th><th>كاش</th><th>الإجمالي</th></tr></thead><tbody>${rows}<tr style="background:var(--bg)"><td><b>المجموع</b></td><td class="c"><b>${G.n}</b></td><td class="c"><b>${fmt(G.b)}</b></td><td class="c"><b>${fmt(G.c)}</b></td><td class="c"><b style="color:var(--green)">${fmt(G.t)}</b></td></tr></tbody>`}
 $('#pick6').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(salDirty&&!b.dataset.ok){$('#sMsg').className='msg bad';$('#sMsg').textContent='فيه تعديلات ما انحفظت — احفظ أولاً أو اضغط المزرعة مرة ثانية لتجاهلها.';b.dataset.ok='1';return}salFarm=b.dataset.id;$('#sMsg').textContent='';loadSal();renderSalAll()});
@@ -1078,11 +1105,11 @@ $('#sX').addEventListener('click',()=>{const m=$('#sM').value||curMonth(),[y,mo]
   save(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),`رواتب-${m}.xls`);$('#sMsg').className='msg ok';$('#sMsg').textContent='تم تنزيل الملف (المزارع الثلاث مع خانة التوقيع).'});
 
 function salPrint(ids){const m=$('#sM').value||curMonth(),[y,mo]=m.split('-');
-  const page=id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]);const cnt=r.filter(x=>String(x.name).trim()||num(x.amount)).length+6,rh=Math.max(4.5,Math.min(9,205/cnt)),fs=Math.max(9,Math.min(14,rh*1.65));
+  const page=id=>{const r=id===salFarm?sEdit:(salRows(id,m)||[]);const D={};(sal['ded_'+id+'_'+m]?.rows||[]).forEach(x=>{const k=String(x.name).trim();if(k)D[k]=(D[k]||0)+num(x.amount)});const hasD=Object.keys(D).length>0;const cnt=r.filter(x=>String(x.name).trim()||num(x.amount)).length+6,rh=Math.max(4.5,Math.min(9,205/cnt)),fs=Math.max(9,Math.min(14,rh*1.65));
     const g=(pay,t)=>{const L=r.filter(x=>(x.pay==='cash')===(pay==='cash')&&(String(x.name).trim()||num(x.amount)));
-      return `<tr class="sec"><td colspan="4">${t}</td></tr>`+L.map((x,k)=>`<tr><td>${k+1}</td><td class="nm">${esc(x.name)}</td><td>${fmt(num(x.amount))}</td><td></td></tr>`).join('')+`<tr class="tot"><td></td><td>الإجمالي</td><td>${fmt(L.reduce((a,x)=>a+num(x.amount),0))}</td><td></td></tr>`};
-    return `<div class="pg" style="--rh:${rh.toFixed(2)}mm;--fs:${fs.toFixed(1)}pt"><h2>رواتب شهر ${+mo}/${y} — بنك ونقداً</h2><h3>${esc(nm(id))}</h3><table><colgroup><col style="width:8%"><col style="width:44%"><col style="width:20%"><col style="width:28%"></colgroup>
-      <tr class="hd"><td>م</td><td>الاسم</td><td>الراتب</td><td>التوقيع</td></tr>${g('bank','بنك')}${g('cash','كاش')}<tr class="gt"><td></td><td>إجمالي المزرعة</td><td>${fmt(salSums(r).t)}</td><td></td></tr></table></div>`};
+      return `<tr class="sec"><td colspan="${hasD?6:4}">${t}</td></tr>`+L.map((x,k)=>`<tr><td>${k+1}</td><td class="nm">${esc(x.name)}</td><td>${fmt(num(x.amount))}</td>${hasD?`<td>${D[String(x.name).trim()]?fmt(D[String(x.name).trim()]):''}</td><td><b>${fmt(num(x.amount)-(D[String(x.name).trim()]||0))}</b></td>`:''}<td></td></tr>`).join('')+`<tr class="tot"><td></td><td>الإجمالي</td><td>${fmt(L.reduce((a,x)=>a+num(x.amount),0))}</td>${hasD?`<td>${fmt(L.reduce((a,x)=>a+(D[String(x.name).trim()]||0),0))}</td><td>${fmt(L.reduce((a,x)=>a+num(x.amount)-(D[String(x.name).trim()]||0),0))}</td>`:''}<td></td></tr>`};
+    return `<div class="pg" style="--rh:${rh.toFixed(2)}mm;--fs:${fs.toFixed(1)}pt"><h2>رواتب شهر ${+mo}/${y} — بنك ونقداً</h2><h3>${esc(nm(id))}</h3><table>${hasD?'<colgroup><col style="width:7%"><col style="width:35%"><col style="width:14%"><col style="width:12%"><col style="width:14%"><col style="width:18%"></colgroup>':'<colgroup><col style="width:8%"><col style="width:44%"><col style="width:20%"><col style="width:28%"></colgroup>'}
+      <tr class="hd"><td>م</td><td>الاسم</td><td>الراتب</td>${hasD?'<td>الخصم</td><td>الصافي</td>':''}<td>التوقيع</td></tr>${g('bank','بنك')}${g('cash','كاش')}<tr class="gt"><td></td><td>إجمالي المزرعة</td><td>${fmt(salSums(r).t)}</td>${hasD?`<td>${fmt(Object.values(D).reduce((a,b)=>a+b,0))}</td><td>${fmt(salSums(r).t-Object.values(D).reduce((a,b)=>a+b,0))}</td>`:''}<td></td></tr></table></div>`};
   const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>رواتب ${m}</title><style>
     @page{size:A4 portrait;margin:12mm}body{margin:0;font-family:Arial,Tahoma,sans-serif;color:#000;background:#fff}
     .pg{break-after:page;page-break-after:always;padding:4mm}.pg:last-child{break-after:auto;page-break-after:auto}
