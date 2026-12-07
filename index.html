@@ -83,6 +83,9 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
 .mpg h2{text-align:center;text-decoration:underline;margin:0 0 6px;font-size:20px}.mpg .dd{font-size:14px;margin:0 0 8px;line-height:1.6}
 .mpg table{width:100%;border-collapse:collapse;font-size:13px}.mpg td,.mpg th{border:1px solid #000;text-align:center;padding:3px 2px;height:22px}.mpg th,.mpg tr.t td{font-weight:bold;background:#E8EAF6;-webkit-print-color-adjust:exact;print-color-adjust:exact}.mpg .nt{margin-top:8px;font-size:13px;direction:rtl;text-align:right}
 .hide{display:none!important}
+.pvFb{background:var(--card);color:var(--ink);border:1.5px solid var(--line);padding:8px 18px;border-radius:10px;font-weight:700}.pvFb.on{background:var(--green);color:#fff;border-color:var(--green)}
+.pvC{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 8px;font-size:17px;font-weight:700}.pvC small{font-weight:400;opacity:.75;font-size:14px}.pvC i{margin-inline-start:auto;font-style:normal}.pvC.on{background:var(--green);color:#fff;border-color:var(--green)}
+.pvBox{border:1.5px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:12px;margin:-8px 0 10px}
 </style>
 </head>
 <body>
@@ -300,10 +303,8 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="margin-top:10px"><button class="ghost" type="button" id="cycX">تنزيل سجل الدورات Excel</button> <span class="msg" id="cycM"></span></div></div>
       <h2>عرض دورة سابقة</h2>
       <div class="card">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><label style="min-width:150px">المزرعة<select id="pvF"><option value="f1">خليص</option><option value="f2">رابغ</option><option value="f3">قديد</option></select></label>
-          <label style="min-width:150px">الدورة<select id="pvC"></select></label></div>
-        <div id="pvSum" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px"></div>
-        <div class="scroll" style="max-height:480px;overflow:auto"><table class="sheds" id="pvT" style="font-size:14px"></table></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="pvF"><button type="button" class="pvFb on" data-f="f1">خليص</button><button type="button" class="pvFb" data-f="f2">رابغ</button><button type="button" class="pvFb" data-f="f3">قديد</button></div>
+        <div id="pvList"></div>
         <p class="note" style="margin:8px 0 0">لطباعة صفحات النفوق أو العلف لدورة سابقة: من «طباعة الصفحات» فوق، اختر المزرعة ثم الدورة.</p>
       </div>
       <h2>كل السجلات (الدورة الحالية)</h2>
@@ -622,18 +623,28 @@ function renderDailyPct(){if(!$('#dpT'))return;
       x.L.slice().reverse().map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.start)}</td><td class="c">${fmt(r.m)}</td><td class="c"><b>${p2(r.pct)}</b></td><td class="c">${p2(r.cumPct)}</td></tr>`).join('')+
       `<tr style="font-weight:700;background:var(--bg)"><td colspan="3">المتوسط اليومي</td><td class="c">${x.L.length?fmt(Math.round(x.L.reduce((a,r)=>a+r.m,0)/x.L.length)):'—'}</td><td class="c">${x.avg!=null?p2(x.avg):'—'}</td><td></td></tr></tbody>`}}
 $('#dpF').addEventListener('click',e=>{const b=e.target.closest('[data-dp]');if(!b)return;dpFarm=b.dataset.dp;renderDailyPct()});
-function renderPast(){if(!$('#pvT'))return;const id=$('#pvF').value,H=(farms[id].history||[]).slice().sort((a,b)=>b.cycle-a.cycle),sel=$('#pvC'),old=sel.value;
-  sel.innerHTML=H.length?H.map(h=>`<option value="${h.cycle}">الدورة ${h.cycle} (${dshort(h.start)} – ${dshort(h.end)})</option>`).join(''):'<option value="">ما فيه دورات منتهية</option>';
-  if([...sel.options].some(o=>o.value===old))sel.value=old;const h=H.find(x=>String(x.cycle)===sel.value);
-  if(!h){$('#pvSum').innerHTML='';$('#pvT').innerHTML='';return}
-  const E=entries.filter(e=>e.farm===id&&e.date>=h.start&&e.date<=h.end).sort((a,b)=>a.date.localeCompare(b.date));const rec=+h.received||+h.cfg?.birds||0;let cum=0;
-  const rows=E.map(e=>{const m=+e.mortality||0;cum+=m;const R=shedRows(id,e.date),bal=R.every(r=>r.balance!=null)?R.reduce((a,r)=>a+r.balance,0):(rec?rec-cum:null);
-    return{date:e.date,age:dayDiff(e.date,h.start)+1,m,bal,feed:R.reduce((a,r)=>a+num(r.f),0),cp:rec?cum/rec*100:null}});
-  $('#pvSum').innerHTML=[['الدورة',h.cycle],['من',dshort(h.start)],['إلى',dshort(h.end)],['الأيام',h.days||rows.length],['المستلم',fmt(rec)],['النفوق',fmt(h.mort??cum)+(h.pct!=null?' ('+fmt(h.pct,2)+'%)':'')],['المتبقي',fmt(h.alive??(rec-cum))],['علف العنابر',fmt(h.feedBags||0)+' '+(h.cfg?.unit||'كيس')],['فواتير العلف',fmt(h.feedT||0,2)+' طن']]
-    .map(([k,v])=>`<div class="note">${k}<b style="display:block;font-size:18px;color:var(--ink)">${v}</b></div>`).join('');
-  $('#pvT').innerHTML=`<thead><tr><th>التاريخ</th><th>العمر</th><th>النفوق</th><th>المتبقي</th><th>العلف المستهلك</th><th>النفوق التراكمي</th></tr></thead><tbody>`+
-    rows.map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.m)}</td><td class="c">${r.bal!=null?fmt(r.bal):'—'}</td><td class="c">${fmt(r.feed,2)}</td><td class="c">${r.cp!=null?fmt(r.cp,2)+'%':'—'}</td></tr>`).join('')+'</tbody>'}
-$('#pvF').addEventListener('change',()=>{$('#pvC').value='';renderPast()});$('#pvC').addEventListener('change',renderPast);
+let pvFarm='f1',pvOpen=null;
+function renderPast(){const L=$('#pvList');if(!L)return;const id=pvFarm,H=(farms[id]?.history||[]).slice().sort((a,b)=>a.cycle-b.cycle);
+  document.querySelectorAll('.pvFb').forEach(b=>b.classList.toggle('on',b.dataset.f===id));
+  if(!H.length){L.innerHTML='<p class="note">ما فيه دورات منتهية لهذي المزرعة.</p>';return}
+  L.innerHTML=H.map(h=>{const op=String(h.cycle)===String(pvOpen);
+    return `<button type="button" class="pvC${op?' on':''}" data-c="${h.cycle}"><span>دورة ${h.cycle}</span><small>${dshort(h.start)} – ${dshort(h.end)}</small><i>${op?'▲':'▼'}</i></button>`+(op?`<div class="pvBox">${pastDetail(id,h)}</div>`:'')}).join('')}
+function pastDetail(id,h){const E=entries.filter(e=>e.farm===id&&e.date>=h.start&&e.date<=h.end).sort((a,b)=>a.date.localeCompare(b.date));
+  const sh=(h.cfg?.sheds||[]),rec=+h.received||+h.cfg?.birds||sh.reduce((a,x)=>a+(+x.birds||0),0);let cum=0;
+  const S=sh.map((x,k)=>({no:k+1,b:+x.birds||0,st:x.start||'',m:0,fin:0,fout:0,f0:+x.feed0||0}));
+  const rows=E.map(e=>{const m=+e.mortality||0;cum+=m;let fd=0;S.forEach((x,k)=>{const d=e.sheds?.[k];x.m+=shedTotal(d);x.fin+=num(d?.r);x.fout+=num(d?.f);fd+=num(d?.f)});
+    return{date:e.date,age:dayDiff(e.date,h.start)+1,m,bal:rec?rec-cum:null,feed:fd,cp:rec?cum/rec*100:null}});
+  const unit=h.cfg?.unit||'كيس',mort=h.mort??cum,alive=h.alive??(rec-cum),fb=h.feedBags||S.reduce((a,x)=>a+x.fout,0);
+  const box=[['الدورة',h.cycle],['من',dshort(h.start)],['إلى',dshort(h.end)],['الأيام',h.days||rows.length],['المستلم',fmt(rec)],['النفوق',fmt(mort)+(rec?' ('+fmt(mort/rec*100,2)+'%)':'')],['المتبقي',fmt(alive)],['علف العنابر',fmt(fb,2)+' '+unit],['فواتير العلف',fmt(h.feedT||0,2)+' طن'],['علف/طائر',alive?fmt(fb/alive,3)+' '+unit:'—'],['كجم/طائر (فواتير)',alive&&h.feedT?fmt(h.feedT*1000/alive,3):'—'],['متوسط النفوق اليومي',(h.days||rows.length)&&rec?fmt(mort/rec*100/(h.days||rows.length),3)+'%':'—']]
+    .map(([k,v])=>`<div class="note">${k}<b style="display:block;font-size:17px;color:var(--ink)">${v}</b></div>`).join('');
+  const shT=S.length?`<h3 style="margin:14px 0 6px">الحظائر</h3><div class="scroll"><table class="sheds" style="font-size:14px"><thead><tr><th>الحظيرة</th><th>تاريخ الاستلام</th><th>المستلم</th><th>النفوق</th><th>نسبة النفوق</th><th>المتبقي</th><th>علف وارد</th><th>علف مستهلك</th></tr></thead><tbody>`+
+    S.map(x=>`<tr><td class="c">${x.no}</td><td class="c">${x.st?dshort(x.st):'—'}</td><td class="c">${fmt(x.b)}</td><td class="c">${fmt(x.m)}</td><td class="c">${x.b?fmt(x.m/x.b*100,2)+'%':'—'}</td><td class="c">${fmt(x.b-x.m)}</td><td class="c">${fmt(x.f0+x.fin,2)}</td><td class="c">${fmt(x.fout,2)}</td></tr>`).join('')+
+    `<tr style="font-weight:700"><td class="c">المجموع</td><td></td><td class="c">${fmt(S.reduce((a,x)=>a+x.b,0))}</td><td class="c">${fmt(S.reduce((a,x)=>a+x.m,0))}</td><td></td><td class="c">${fmt(S.reduce((a,x)=>a+x.b-x.m,0))}</td><td class="c">${fmt(S.reduce((a,x)=>a+x.f0+x.fin,0),2)}</td><td class="c">${fmt(S.reduce((a,x)=>a+x.fout,0),2)}</td></tr></tbody></table></div>`:'';
+  const dT=`<h3 style="margin:14px 0 6px">الأيام</h3><div class="scroll" style="max-height:480px;overflow:auto"><table class="sheds" style="font-size:14px"><thead><tr><th>التاريخ</th><th>العمر</th><th>النفوق</th><th>المتبقي</th><th>العلف المستهلك</th><th>النفوق التراكمي</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.m)}</td><td class="c">${r.bal!=null?fmt(r.bal):'—'}</td><td class="c">${fmt(r.feed,2)}</td><td class="c">${r.cp!=null?fmt(r.cp,2)+'%':'—'}</td></tr>`).join('')+'</tbody></table></div>';
+  return `<div style="display:flex;gap:16px;flex-wrap:wrap">${box}</div>${shT}${dT}`}
+$('#pvF').addEventListener('click',e=>{const b=e.target.closest('.pvFb');if(!b)return;pvFarm=b.dataset.f;pvOpen=null;renderPast()});
+$('#pvList').addEventListener('click',e=>{const b=e.target.closest('.pvC');if(!b)return;pvOpen=String(pvOpen)===b.dataset.c?null:b.dataset.c;renderPast();if(pvOpen)$('.pvC.on')?.scrollIntoView({block:'start',behavior:'smooth'})});
 function renderCycles(){renderDailyPct();renderPast();const R=cycRows();
   $('#cycT').innerHTML=`<thead><tr>${CYC_HEAD.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`+R.map(r=>`<tr>${r.map((v,k)=>`<td class="c">${typeof v==='number'?fmt(v,k>=8?2:0):esc(v)}</td>`).join('')}</tr>`).join('')+'</tbody>'}
 function renderDash(){if(!admin)return;renderAccounts();if(!$('#pmA').value)pmDefaults();renderCycles();let T={birds:0,mort:0,alive:0,feed:0};
