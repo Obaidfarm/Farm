@@ -339,7 +339,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">إضافة الفاتورة</button><button class="ghost" type="button" id="invX">تنزيل فواتير هذه المزرعة Excel</button><button class="ghost adm" type="button" id="invXOne">تنزيل المزارع الثلاث (ملف واحد)</button><button class="ghost adm" type="button" id="invXAll">تنزيل المزارع الثلاث (3 ملفات)</button></div>
         <div class="msg" id="iMsg"></div>
       </form>
-      <h2 id="invT">فواتير العلف</h2>
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;justify-content:space-between"><h2 id="invT">فواتير العلف</h2><label style="min-width:200px">عرض فواتير<select id="invC"></select></label></div>
       <div class="card scroll"><table class="sheds" id="invTable"></table></div>
     </section>
 
@@ -645,7 +645,9 @@ function pastDetail(id,h){const E=entries.filter(e=>e.farm===id&&e.date>=h.start
   const dT=`<h3 style="margin:14px 0 6px">الأيام</h3><div class="scroll" style="max-height:480px;overflow:auto"><table class="sheds" style="font-size:14px"><thead><tr><th>التاريخ</th><th>العمر</th><th>النفوق</th><th>المتبقي</th><th>العلف المستهلك</th><th>النفوق التراكمي</th></tr></thead><tbody>`+
     rows.map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.m)}</td><td class="c">${r.bal!=null?fmt(r.bal):'—'}</td><td class="c">${fmt(r.feed,2)}</td><td class="c">${r.cp!=null?fmt(r.cp,2)+'%':'—'}</td></tr>`).join('')+'</tbody></table></div>';
   const ldF=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0;padding:10px;border:1.5px dashed var(--line);border-radius:10px"><label style="flex:1;min-width:180px">المحمّل الكلي في الترلات (عدد الدجاج)<input id="ldIn" inputmode="numeric" value="${dlv||''}"></label><label style="min-width:160px">تاريخ نهاية التحميل<input type="date" id="ldD" value="${ldE}"></label><button class="btn" type="button" id="ldSave" data-f="${id}" data-c="${h.cycle}">حفظ</button><span class="msg" id="ldMsg"></span></div>`;
-  return `<div style="display:flex;gap:16px;flex-wrap:wrap">${box}</div>${ldF}${shT}${dT}`}
+  const IL=invList(id,+h.cycle),IS=[0,0,0];IL.forEach(x=>{IS[0]+=num(x.t1);IS[1]+=num(x.t2);IS[2]+=num(x.t3)});
+  const iT=`<h3 style="margin:14px 0 6px">فواتير العلف (${IL.length} فاتورة)</h3><div class="scroll"><table class="sheds" style="font-size:14px"><thead><tr><th>#</th><th>التاريخ</th><th>رقم الفاتورة</th><th>علف أول</th><th>علف ثاني</th><th>علف ثالث</th><th>المجموع</th></tr></thead><tbody>`+(IL.length?IL.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="c" style="white-space:nowrap">${dshort(x.date)}</td><td class="c">${esc(x.no||'')}</td><td class="c">${fmt(x.t1,2)}</td><td class="c">${fmt(x.t2,2)}</td><td class="c">${fmt(x.t3,2)}</td><td class="c">${fmt(num(x.t1)+num(x.t2)+num(x.t3),2)}</td></tr>`).join('')+`<tr style="font-weight:700"><td colspan="3" class="c">المجموع</td><td class="c">${fmt(IS[0],2)}</td><td class="c">${fmt(IS[1],2)}</td><td class="c">${fmt(IS[2],2)}</td><td class="c">${fmt(IS[0]+IS[1]+IS[2],2)} طن</td></tr>`:'<tr><td colspan="7" class="empty">لا توجد فواتير لهذه الدورة</td></tr>')+'</tbody></table></div>';
+  return `<div style="display:flex;gap:16px;flex-wrap:wrap">${box}</div>${ldF}${shT}${iT}${dT}`}
 $('#pvF').addEventListener('click',e=>{const b=e.target.closest('.pvFb');if(!b)return;pvFarm=b.dataset.f;pvOpen=null;renderPast()});
 $('#pvList').addEventListener('click',async e=>{const sv=e.target.closest('#ldSave');if(sv){const m=$('#ldMsg'),v=num($('#ldIn').value),did='ld_'+sv.dataset.f+'_c'+sv.dataset.c;m.className='msg';m.textContent='جارٍ الحفظ…';
   try{if(!v)await deleteDoc(doc(db,'invoices',did));else await setDoc(doc(db,'invoices',did),{kind:'ld',farm:sv.dataset.f,cycle:+sv.dataset.c,date:today(),total:v,endDate:$('#ldD').value||'',by:auth.currentUser.email,at:new Date().toISOString()});renderPast();const mm=$('#ldMsg');if(mm){mm.className='msg ok';mm.textContent='تم الحفظ.'}}catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+x.message}return}
@@ -791,12 +793,15 @@ const r2=x=>Math.round(num(x)*100)/100;
 function invList(id,c){c=c||cyc(id);return invoices.filter(x=>x.farm===id&&!x.kind&&(+x.cycle||BASE_CYC[id])===c).sort((a,b)=>a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no)))}
 function renderInv(){
   $('#invPick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" style="--c:${col(id)}" class="${id===invFarm?'on':''}">${esc(nm(id))}</button>`).join('');
-  $('#invT').textContent='فواتير علف '+nm(invFarm);
-  const L=invList(invFarm),S=[0,0,0];L.forEach(x=>{S[0]+=num(x.t1);S[1]+=num(x.t2);S[2]+=num(x.t3)});
+  const cv=$('#invC').value,H=(farms[invFarm]?.history||[]).slice().sort((a,b)=>b.cycle-a.cycle);
+  $('#invC').innerHTML=`<option value="cur">الدورة ${cyc(invFarm)} (الحالية)</option>`+H.map(h=>`<option value="${h.cycle}">الدورة ${h.cycle} (السابقة${h.start?' — '+dshort(h.start)+' إلى '+dshort(h.end):''})</option>`).join('');if([...$('#invC').options].some(o=>o.value===cv))$('#invC').value=cv;
+  const ic=$('#invC').value==='cur'?cyc(invFarm):+$('#invC').value;
+  $('#invT').textContent='فواتير علف '+nm(invFarm)+' — الدورة '+ic;
+  const L=invList(invFarm,ic),S=[0,0,0];L.forEach(x=>{S[0]+=num(x.t1);S[1]+=num(x.t2);S[2]+=num(x.t3)});
   $('#invTable').innerHTML=`<thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>علف أول</th><th>علف ثاني</th><th>علف ثالث</th><th></th></tr></thead><tbody>`+
    (L.length?L.map(x=>`<tr><td>${dshort(x.date)}</td><td>${esc(x.no||'')}</td><td>${fmt(x.t1,2)}</td><td>${fmt(x.t2,2)}</td><td>${fmt(x.t3,2)}</td><td><button class="ghost" type="button" data-idel="${esc(x.id)}" style="min-height:34px;padding:0 8px">حذف</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">لا توجد فواتير بعد</td></tr>')+
    `</tbody><tfoot><tr><td>المجموع</td><td></td><td>${fmt(S[0],2)}</td><td>${fmt(S[1],2)}</td><td>${fmt(S[2],2)}</td><td>${fmt(S[0]+S[1]+S[2],2)} طن</td></tr></tfoot>`}
-$('#invPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;invFarm=b.dataset.id;renderInv()});
+$('#invPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;invFarm=b.dataset.id;$('#invC').value='cur';renderInv()});$('#invC').addEventListener('change',renderInv);
 $('#invF').addEventListener('submit',async e=>{e.preventDefault();const m=$('#iMsg');const date=$('#iD').value;
   const t1=r2($('#i1').value),t2=r2($('#i2').value),t3=r2($('#i3').value);
   if(!date||!(t1+t2+t3)){m.className='msg bad';m.textContent='أدخل التاريخ وكمية العلف.';return}
