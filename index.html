@@ -471,7 +471,13 @@ function start(){
 /* ---------- إصلاح: حفظ إعدادات دورة خليص 19 في السجل (لأنها انتهت قبل ما نحفظ الإعدادات مع الدورة) ---------- */
 const FIX19={birds:408000,start:'2026-11-03',openDate:'2026-11-04',shedCount:15,unit:'كيس',
   sheds:[27200,27200,27200,27200,26917,27200,28036,27119,27119,27972,27265,27219,27119,26619,26615].map((b,k)=>({birds:b,feed0:[217,197,197,197,197,197,197,201,201,201,202,202,222,202,202][k],start:k<5?'2026-11-03':k<10?'2026-11-04':'2026-11-05'}))};
-async function fixHist(){if(!owner)return;try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
+const FIXB={f2:{c:25,b:[22600,22600,22600,22600,22600,22600,22600,21100,21100,21100,21100,22600]},f3:{c:23,b:[21755,21650,22436,21500,20550,26500,26500,26500,26500,25839]}};
+async function fixSheds(){if(!owner)return;const need=id=>+farms[id]?.cycle===FIXB[id].c&&!shedList(id).reduce((a,x)=>a+x.birds,0);if(!Object.keys(FIXB).some(need))return;
+  try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data();let ch=false;
+    for(const id in FIXB){const f=v[id];if(!f||+f.cycle!==FIXB[id].c)continue;const n=FIXB[id].b.length,cur0=f.sheds||[];if(cur0.reduce((a,x)=>a+(+x?.birds||0),0))continue;
+      v[id]={...f,shedCount:f.shedCount||n,sheds:FIXB[id].b.map((b,k)=>({...(cur0[k]||{}),birds:b,feed0:+cur0[k]?.feed0||0,start:cur0[k]?.start||f.start||''}))};ch=true}
+    if(ch){await setDoc(doc(db,'settings','farms'),v);console.log('fixSheds: restored')}}catch(e){console.warn('fixSheds',e)}}
+async function fixHist(){if(!owner)return;await fixSheds();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
   const bad=h=>+h.cycle===19&&(!h.cfg||!(h.cfg.sheds||[]).reduce((a,x)=>a+(+x.birds||0),0)||h.start!=='2026-11-03');
   if(!(farms.f1?.history||[]).some(bad))return;
   try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),hh=[...(v.f1?.history||[])];if(!hh.some(bad))return;
