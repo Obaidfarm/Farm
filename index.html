@@ -303,6 +303,8 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
       <h2>سجل الدورات</h2>
       <div class="card"><div class="scroll"><table class="sheds" id="cycT"></table></div>
         <div style="margin-top:10px"><button class="ghost" type="button" id="cycX">تنزيل سجل الدورات Excel</button> <span class="msg" id="cycM"></span></div></div>
+      <h2>نفوق الدورة الحالية لكل حظيرة</h2>
+      <div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="csF"><button type="button" class="pvFb on" data-f="f1">خليص</button><button type="button" class="pvFb" data-f="f2">رابغ</button><button type="button" class="pvFb" data-f="f3">قديد</button></div><div id="csT"></div></div>
       <h2>عرض دورة سابقة</h2>
       <div class="card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="pvF"><button type="button" class="pvFb on" data-f="f1">خليص</button><button type="button" class="pvFb" data-f="f2">رابغ</button><button type="button" class="pvFb" data-f="f3">قديد</button></div>
@@ -636,8 +638,16 @@ function renderDailyPct(){if(!$('#dpT'))return;
       x.L.slice().reverse().map(r=>`<tr><td class="c" style="white-space:nowrap">${dshort(r.date)}</td><td class="c">${r.age}</td><td class="c">${fmt(r.start)}</td><td class="c">${fmt(r.m)}</td><td class="c"><b>${p2(r.pct)}</b></td><td class="c">${p2(r.cumPct)}</td></tr>`).join('')+
       `<tr style="font-weight:700;background:var(--bg)"><td colspan="3">المتوسط اليومي</td><td class="c">${x.L.length?fmt(Math.round(x.L.reduce((a,r)=>a+r.m,0)/x.L.length)):'—'}</td><td class="c">${x.avg!=null?p2(x.avg):'—'}</td><td></td></tr></tbody>`}}
 $('#dpF').addEventListener('click',e=>{const b=e.target.closest('[data-dp]');if(!b)return;dpFarm=b.dataset.dp;renderDailyPct()});
+let csFarm='f1';
+function renderCurShed(){const B=$('#csT');if(!B)return;const id=csFarm;document.querySelectorAll('#csF .pvFb').forEach(b=>b.classList.toggle('on',b.dataset.f===id));
+  const sl=shedList(id),E=entries.filter(e=>e.farm===id&&inCycle(id,e.date)),M=sl.map((_,k)=>E.reduce((a,e)=>a+shedTotal(e.sheds?.[k]),0)),R=shedRows(id,today());
+  const tr=sl.reduce((a,x)=>a+x.birds,0),tm=M.reduce((a,x)=>a+x,0),last=E.map(e=>e.date).sort().pop();
+  B.innerHTML=`<div class="note" style="margin-bottom:8px">${esc(nm(id))} — الدورة ${cyc(id)}${last?' · آخر تسجيل '+dshort(last):''}</div><div class="scroll"><table class="sheds" style="font-size:14px"><thead><tr><th>الحظيرة</th><th>المستلم</th><th>إجمالي النفوق</th><th>نسبة النفوق</th><th>الحي</th></tr></thead><tbody>`+
+    sl.map((x,k)=>`<tr><td class="c">${k+1}</td><td class="c">${fmt(x.birds)}</td><td class="c"><b>${fmt(M[k])}</b></td><td class="c">${x.birds?fmt(M[k]/x.birds*100,2)+'%':'—'}</td><td class="c">${R[k]?.balance!=null?fmt(R[k].balance):'—'}</td></tr>`).join('')+
+    `<tr style="font-weight:700"><td class="c">المجموع</td><td class="c">${fmt(tr)}</td><td class="c">${fmt(tm)}</td><td class="c">${tr?fmt(tm/tr*100,2)+'%':'—'}</td><td class="c">${fmt(R.reduce((a,r)=>a+(r?.balance||0),0))}</td></tr></tbody></table></div>`}
+$('#csF').addEventListener('click',e=>{const b=e.target.closest('.pvFb');if(!b)return;csFarm=b.dataset.f;renderCurShed()});
 let pvFarm='f1',pvOpen=null;
-function renderPast(){const L=$('#pvList');if(!L||['ldIn','ldD'].includes(document.activeElement?.id))return;const id=pvFarm,H=(farms[id]?.history||[]).slice().sort((a,b)=>a.cycle-b.cycle);
+function renderPast(){renderCurShed();const L=$('#pvList');if(!L||['ldIn','ldD'].includes(document.activeElement?.id))return;const id=pvFarm,H=(farms[id]?.history||[]).slice().sort((a,b)=>a.cycle-b.cycle);
   document.querySelectorAll('.pvFb').forEach(b=>b.classList.toggle('on',b.dataset.f===id));
   if(!H.length){L.innerHTML='<p class="note">ما فيه دورات منتهية لهذي المزرعة.</p>';return}
   L.innerHTML=H.map(h=>{const op=String(h.cycle)===String(pvOpen);
