@@ -204,7 +204,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
       <div id="lDays" class="hide"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0" id="lDayF"></div><h2 id="lDayH">أيام التحميل في المزارع</h2><div class="card scroll"><table class="sheds" id="lDayT" style="font-size:14px"></table></div><div class="card scroll" style="margin-top:12px"><table class="sheds" id="lDayD" style="font-size:14px"></table></div></div>
       <div id="lMain">
       <h2 id="lTitle">المحصلة النهائية لكل حظيرة</h2>
-      <div class="card scroll"><table class="sheds" id="lSum" style="font-size:14px"></table></div>
+      <div class="card scroll"><table class="sheds" id="lSum" style="font-size:14px"></table><div class="note" id="lSumN" style="margin-top:8px"></div></div>
       <h2>إيصالات التحميل</h2>
       <div class="card scroll"><table class="sheds" id="lTable" style="font-size:14px"></table></div>
       </div>
@@ -1029,18 +1029,22 @@ $('#gvC').addEventListener('change',e=>setView(e.target.value));$('#gvBack').add
 let lEdit=null;$('#lD').value=today();
 /* دورة التحميل: الدورة المختارة، وإلا الحالية لو فيها إيصالات، وإلا آخر دورة فيها إيصالات */
 function ldCyc(id){if(VIEW[id])return +VIEW[id];const c=cyc(id),cs=invoices.filter(x=>x.kind==='tr'&&x.farm===id).map(x=>+x.cycle).filter(Boolean);return cs.includes(c)||!cs.length?c:Math.max(...cs)}
+/* نفوق ورصيد كل حظيرة لدورة سابقة: من سجلات النفوق اليومية بين بداية الدورة ونهايتها (مثل صفحة الدورات السابقة) */
+function pastSheds(id,h){const sh=h.cfg?.sheds||[],E=entries.filter(e=>e.farm===id&&e.date>=h.start&&e.date<=(h.end||today()));
+  const tot=E.reduce((a,e)=>a+(+e.mortality||0),0);return{tot,rows:sh.map((x,k)=>{const b=+x.birds||0,m=E.reduce((a,e)=>a+shedTotal(e.sheds?.[k]),0);return{birds:b,mort:m,balance:b?b-m:null}})}}
 /* تاريخ آخر يوم في دورة سابقة (قبل بداية الدورة الحالية) عشان تنحسب أرصدتها */
 function pastDate(id,h){const cs=cycStart(id);let d=h.end||cs||today();if(cs&&d>=cs)d=addDays(cs,-1);if(h.start&&d<h.start)d=h.start;return d}
 const ldList=(id,c)=>{c=c||vc(id);return invoices.filter(x=>x.kind==='tr'&&x.farm===id&&+x.cycle===c).sort((a,b)=>(+a.shed-+b.shed)||a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}))};
 const ldTotal=(id,c)=>ldList(id,c).reduce((a,x)=>a+num(x.n),0);
 function lReset(){lEdit=null;['#lNo','#lN','#lCg','#lP','#lNt'].forEach(q=>$(q).value='');$('#lSave').textContent='حفظ الإيصال';$('#lCancel').classList.add('hide')}
 function renderLoad(){if(!$('#lS'))return;renderLoadDays();const sl=shedList(cur),sv=$('#lS').value;$('#lS').innerHTML=sl.map((_,k)=>`<option value="${k+1}">حظيرة ${k+1}</option>`).join('');if(sv&&+sv<=sl.length)$('#lS').value=sv;
-  const c=ldCyc(cur),L=ldList(cur,c),h=(farms[cur]?.history||[]).find(x=>+x.cycle===c),R=shedRows(cur,h?pastDate(cur,h):today()),tot=L.reduce((a,x)=>a+num(x.n),0);
+  const c=ldCyc(cur),L=ldList(cur,c),h=(farms[cur]?.history||[]).find(x=>+x.cycle===c),PS=h?pastSheds(cur,h):null,R=PS?PS.rows:shedRows(cur,today()),tot=L.reduce((a,x)=>a+num(x.n),0),RB=k=>PS?PS.rows[k]?.birds:(+sl[k]?.birds||0);
   $('#lTitle').textContent='المحصلة النهائية لكل حظيرة — '+nm(cur)+' (الدورة '+c+')';
-  const per=sl.map((x,k)=>{const M=L.filter(v=>+v.shed===k+1);return{no:k+1,cnt:M.length,n:M.reduce((a,v)=>a+num(v.n),0),cg:M.reduce((a,v)=>a+num(v.cages),0),bal:R[k]?.balance??null,first:M.map(v=>v.date).sort()[0],last:M.map(v=>v.date).sort().pop()}});
-  $('#lSum').innerHTML=`<thead><tr><th>الحظيرة</th><th>عدد الإيصالات</th><th>الأقفاص</th><th>الرصيد في البرنامج</th><th>المحمّل (المحصلة النهائية)</th><th>الفرق</th></tr></thead><tbody>`+
-    per.map(x=>`<tr${x.cnt?'':' style="opacity:.55"'}><td class="c">${x.no}</td><td class="c">${x.cnt||'—'}</td><td class="c">${x.cg?fmt(x.cg):'—'}</td><td class="c">${x.bal!=null?fmt(x.bal):'—'}</td><td class="c"><b style="font-size:16px">${x.n?fmt(x.n):'—'}</b></td><td class="c">${x.n&&x.bal!=null?fmt(x.bal-x.n):'—'}</td></tr>`).join('')+
-    `<tr style="font-weight:700"><td class="c">المجموع</td><td class="c">${L.length}</td><td class="c">${fmt(per.reduce((a,x)=>a+x.cg,0))}</td><td class="c">${fmt(per.reduce((a,x)=>a+(x.bal||0),0))}</td><td class="c" style="font-size:16px">${fmt(tot)}</td><td class="c">${fmt(per.filter(x=>x.n&&x.bal!=null).reduce((a,x)=>a+x.bal-x.n,0))}</td></tr></tbody>`;
+  const per=sl.map((x,k)=>{const M=L.filter(v=>+v.shed===k+1);return{no:k+1,cnt:M.length,n:M.reduce((a,v)=>a+num(v.n),0),cg:M.reduce((a,v)=>a+num(v.cages),0),bal:R[k]?.balance??null,birds:RB(k)||0,mort:R[k]?.balance!=null?(RB(k)||0)-R[k].balance:null,first:M.map(v=>v.date).sort()[0],last:M.map(v=>v.date).sort().pop()}});
+  $('#lSum').innerHTML=`<thead><tr><th>الحظيرة</th><th>عدد الإيصالات</th><th>الأقفاص</th><th>المستلم</th><th>النفوق</th><th>الرصيد في البرنامج</th><th>المحمّل (المحصلة النهائية)</th><th>الفرق</th></tr></thead><tbody>`+
+    per.map(x=>`<tr${x.cnt?'':' style="opacity:.55"'}><td class="c">${x.no}</td><td class="c">${x.cnt||'—'}</td><td class="c">${x.cg?fmt(x.cg):'—'}</td><td class="c">${x.birds?fmt(x.birds):'—'}</td><td class="c red">${x.mort!=null?fmt(x.mort):'—'}</td><td class="c">${x.bal!=null?fmt(x.bal):'—'}</td><td class="c"><b style="font-size:16px">${x.n?fmt(x.n):'—'}</b></td><td class="c">${x.n&&x.bal!=null?fmt(x.bal-x.n):'—'}</td></tr>`).join('')+
+    `<tr style="font-weight:700"><td class="c">المجموع</td><td class="c">${L.length}</td><td class="c">${fmt(per.reduce((a,x)=>a+x.cg,0))}</td><td class="c">${fmt(per.reduce((a,x)=>a+x.birds,0))}</td><td class="c red">${fmt(per.reduce((a,x)=>a+(x.mort||0),0))}</td><td class="c">${fmt(per.reduce((a,x)=>a+(x.bal||0),0))}</td><td class="c" style="font-size:16px">${fmt(tot)}</td><td class="c">${fmt(per.filter(x=>x.n&&x.bal!=null).reduce((a,x)=>a+x.bal-x.n,0))}</td></tr></tbody>`;
+  {const ms=per.reduce((a,x)=>a+(x.mort||0),0),n=$('#lSumN');if(n)n.innerHTML=PS?`النفوق محسوب من سجلات النفوق اليومية للدورة ${c} (${dshort(h.start)} – ${dshort(h.end||today())}). مجموع النفوق المسجّل: <b class="red">${fmt(PS.tot)}</b>`+(PS.tot>ms+5?` — منه <b>${fmt(PS.tot-ms)}</b> مسجّل كمجموع يومي بدون تفصيل الحظائر، فما دخل في أرصدة الحظائر.`:''):''}
   let run=0;$('#lTable').innerHTML=`<thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>الحظيرة</th><th>العدد</th><th>الأقفاص</th><th>السيارة</th><th>ملاحظة</th><th>إجمالي الحظيرة</th><th></th></tr></thead><tbody>`+
     (L.length?L.map((x,i)=>{if(i===0||+L[i-1].shed!==+x.shed)run=0;run+=num(x.n);const end=i===L.length-1||+L[i+1].shed!==+x.shed;
       return `<tr${end?' style="border-bottom:2.5px solid var(--green)"':''}><td class="c">${esc(x.no||'')}</td><td class="c" style="white-space:nowrap">${dshort(x.date)}</td><td class="c">${x.shed}</td><td class="c"><b>${fmt(num(x.n))}</b></td><td class="c">${x.cages?fmt(x.cages):''}</td><td class="c">${esc(x.plate||'')}</td><td>${esc(x.note||'')}</td><td class="c">${end?`<b style="color:var(--green);font-size:16px">${fmt(run)}</b>`:`<span class="note">${fmt(run)}</span>`}</td><td style="white-space:nowrap"><button class="ghost" type="button" data-ledit="${esc(x.id)}" style="min-height:34px;padding:0 8px">تعديل</button> <button class="ghost" type="button" data-ldel="${esc(x.id)}" style="min-height:34px;padding:0 8px">حذف</button></td></tr>`}).join('')+
@@ -1116,7 +1120,7 @@ let sumSel={};
 const curStarted=id=>{const cs=cycStart(id),st=farmStart(id);return entries.some(e=>e.farm===id&&inCycle(id,e.date))||(st&&st<=today()&&!cs)||(cs&&cs<=today()&&entries.some(e=>e.farm===id&&e.date>=cs))};
 function sumCycles(id){const H=(farms[id]?.history||[]).map(h=>+h.cycle).sort((a,b)=>a-b);return[...H,cyc(id)]}
 function sumDefault(id){if(VIEW[id])return +VIEW[id];const H=(farms[id]?.history||[]);return !curStarted(id)&&H.length?Math.max(...H.map(h=>+h.cycle)):cyc(id)}
-function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].history||[]).find(x=>+x.cycle===c),date=h?pastDate(id,h):today(),F=cfgAt(id,date),sl=shedList(id,F),R=shedRows(id,date),L=ldList(id,c);
+function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].history||[]).find(x=>+x.cycle===c),date=h?pastDate(id,h):today(),F=cfgAt(id,date),sl=h?shedList(id,{...F,...h.cfg}):shedList(id,F),R=h?pastSheds(id,h).rows:shedRows(id,date),L=ldList(id,c);
   const S=sl.map((x,k)=>{const rec=+x.birds||0,alive=R[k]?.balance??null,ld=trShed(L,k+1);return{no:k+1,rec,alive,mort:alive!=null?rec-alive:null,ld,diff:alive!=null&&ld?alive-ld:null}});
   const rec=S.reduce((a,x)=>a+x.rec,0)||+F.birds||0,alive=S.reduce((a,x)=>a+(x.alive||0),0),ld=num(ldDoc(id,c)?.total)||L.reduce((a,x)=>a+num(x.n),0);
   const IL=invList(id,c),tons=IL.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0),kg=tons*1000;
