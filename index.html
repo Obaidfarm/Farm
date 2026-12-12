@@ -1022,16 +1022,20 @@ function renderCycBar(){const bar=$('#cycBar');if(!bar)return;const opts=[];IDS.
   const at=$('#allT');if(at)at.textContent=v?'كل السجلات — '+nm(k)+' الدورة '+VIEW[k]:'كل السجلات (الدورة الحالية)'}
 function setView(v){VIEW={};if(v){const [id,c]=v.split(':');VIEW[id]=+c;cur=id;invFarm=id;chkFarm=id;$('#invC').value=c;$('#invC').dataset.f=''}else{$('#invC').value='cur'}
   const h=v?vH(cur):null;['#d','#d2','#mD'].forEach(q=>{if($(q))$(q).value=h?h.end:today()});
-  dcCyc=null;chk=chkFor(chkFarm);chkDirty=false;renderCycBar();all();renderMeds();renderNotes();renderDocs();try{renderChk()}catch(e){}renderShedForm();renderFeedForm()}
+  dcCyc=null;chk=chkFor(chkFarm);chkDirty=false;renderCycBar();all();renderMeds();renderNotes();renderDocs();try{renderChk()}catch(e){}renderShedForm();renderFeedForm();try{renderLoad()}catch(e){}try{renderSum()}catch(e){}}
 $('#gvC').addEventListener('change',e=>setView(e.target.value));$('#gvBack').addEventListener('click',()=>setView(''));
 
 /* ---------- loading vouchers (birds loaded on trailers) ---------- */
 let lEdit=null;$('#lD').value=today();
+/* دورة التحميل: الدورة المختارة، وإلا الحالية لو فيها إيصالات، وإلا آخر دورة فيها إيصالات */
+function ldCyc(id){if(VIEW[id])return +VIEW[id];const c=cyc(id),cs=invoices.filter(x=>x.kind==='tr'&&x.farm===id).map(x=>+x.cycle).filter(Boolean);return cs.includes(c)||!cs.length?c:Math.max(...cs)}
+/* تاريخ آخر يوم في دورة سابقة (قبل بداية الدورة الحالية) عشان تنحسب أرصدتها */
+function pastDate(id,h){const cs=cycStart(id);let d=h.end||cs||today();if(cs&&d>=cs)d=addDays(cs,-1);if(h.start&&d<h.start)d=h.start;return d}
 const ldList=(id,c)=>{c=c||vc(id);return invoices.filter(x=>x.kind==='tr'&&x.farm===id&&+x.cycle===c).sort((a,b)=>(+a.shed-+b.shed)||a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}))};
 const ldTotal=(id,c)=>ldList(id,c).reduce((a,x)=>a+num(x.n),0);
 function lReset(){lEdit=null;['#lNo','#lN','#lCg','#lP','#lNt'].forEach(q=>$(q).value='');$('#lSave').textContent='حفظ الإيصال';$('#lCancel').classList.add('hide')}
 function renderLoad(){if(!$('#lS'))return;renderLoadDays();const sl=shedList(cur),sv=$('#lS').value;$('#lS').innerHTML=sl.map((_,k)=>`<option value="${k+1}">حظيرة ${k+1}</option>`).join('');if(sv&&+sv<=sl.length)$('#lS').value=sv;
-  const c=vc(cur),L=ldList(cur,c),h=vH(cur),R=shedRows(cur,h?h.end:today()),tot=L.reduce((a,x)=>a+num(x.n),0);
+  const c=ldCyc(cur),L=ldList(cur,c),h=(farms[cur]?.history||[]).find(x=>+x.cycle===c),R=shedRows(cur,h?pastDate(cur,h):today()),tot=L.reduce((a,x)=>a+num(x.n),0);
   $('#lTitle').textContent='المحصلة النهائية لكل حظيرة — '+nm(cur)+' (الدورة '+c+')';
   const per=sl.map((x,k)=>{const M=L.filter(v=>+v.shed===k+1);return{no:k+1,cnt:M.length,n:M.reduce((a,v)=>a+num(v.n),0),cg:M.reduce((a,v)=>a+num(v.cages),0),bal:R[k]?.balance??null,first:M.map(v=>v.date).sort()[0],last:M.map(v=>v.date).sort().pop()}});
   $('#lSum').innerHTML=`<thead><tr><th>الحظيرة</th><th>عدد الإيصالات</th><th>الأقفاص</th><th>الرصيد في البرنامج</th><th>المحمّل (المحصلة النهائية)</th><th>الفرق</th></tr></thead><tbody>`+
@@ -1112,7 +1116,7 @@ let sumSel={};
 const curStarted=id=>{const cs=cycStart(id),st=farmStart(id);return entries.some(e=>e.farm===id&&inCycle(id,e.date))||(st&&st<=today()&&!cs)||(cs&&cs<=today()&&entries.some(e=>e.farm===id&&e.date>=cs))};
 function sumCycles(id){const H=(farms[id]?.history||[]).map(h=>+h.cycle).sort((a,b)=>a-b);return[...H,cyc(id)]}
 function sumDefault(id){if(VIEW[id])return +VIEW[id];const H=(farms[id]?.history||[]);return !curStarted(id)&&H.length?Math.max(...H.map(h=>+h.cycle)):cyc(id)}
-function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].history||[]).find(x=>+x.cycle===c),date=h?h.end:today(),F=cfgAt(id,date),sl=shedList(id,F),R=shedRows(id,date),L=ldList(id,c);
+function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].history||[]).find(x=>+x.cycle===c),date=h?pastDate(id,h):today(),F=cfgAt(id,date),sl=shedList(id,F),R=shedRows(id,date),L=ldList(id,c);
   const S=sl.map((x,k)=>{const rec=+x.birds||0,alive=R[k]?.balance??null,ld=trShed(L,k+1);return{no:k+1,rec,alive,mort:alive!=null?rec-alive:null,ld,diff:alive!=null&&ld?alive-ld:null}});
   const rec=S.reduce((a,x)=>a+x.rec,0)||+F.birds||0,alive=S.reduce((a,x)=>a+(x.alive||0),0),ld=num(ldDoc(id,c)?.total)||L.reduce((a,x)=>a+num(x.n),0);
   const IL=invList(id,c),tons=IL.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0),kg=tons*1000;
