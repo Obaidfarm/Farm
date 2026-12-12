@@ -1439,7 +1439,7 @@ $('#sf').addEventListener('input',e=>{const fs=e.target.closest('fieldset');if(!
 $('#sf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#smsg');if(!settingsOK){m.className='msg bad';m.textContent='الإعدادات ما تحمّلت من قاعدة البيانات بعد — حدّث الصفحة وانتظر قبل الحفظ.';return}const out=readSettings();
   m.className='msg';m.textContent='جارٍ الحفظ…';try{await setDoc(doc(db,'settings','farms'),out);m.className='msg ok';m.textContent='تم الحفظ.'}catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ.'}});
 
-function all(){renderCycBar();renderSum();renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();renderPick();renderLast();renderDash();if(!document.activeElement?.closest('#sf'))renderSettings()}
+function all(){renderCycBar();renderSum();try{if(!document.activeElement?.closest('#lF'))renderLoad()}catch(e){}renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();renderPick();renderLast();renderDash();if(!document.activeElement?.closest('#sf'))renderSettings()}
 </script>
 </body>
 </html>
