@@ -200,10 +200,14 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="lSave" type="submit">حفظ الإيصال</button><button class="ghost hide" type="button" id="lCancel">إلغاء التعديل</button><button class="ghost" type="button" id="lX">تنزيل Excel</button></div>
         <div class="msg" id="lMsg"></div>
       </form>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px" id="lTabs"><button type="button" class="pvFb on" data-lt="sheds">حسب الحظيرة</button><button type="button" class="pvFb" data-lt="days">📅 أيام التحميل</button></div>
+      <div id="lDays" class="hide"><h2>أيام التحميل في المزارع</h2><div class="card scroll"><table class="sheds" id="lDayT" style="font-size:14px"></table></div><div class="card scroll" style="margin-top:12px"><table class="sheds" id="lDayD" style="font-size:14px"></table></div></div>
+      <div id="lMain">
       <h2 id="lTitle">المحصلة النهائية لكل حظيرة</h2>
       <div class="card scroll"><table class="sheds" id="lSum" style="font-size:14px"></table></div>
       <h2>إيصالات التحميل</h2>
       <div class="card scroll"><table class="sheds" id="lTable" style="font-size:14px"></table></div>
+      </div>
     </section>
 
     <section class="view" id="v-sum">
@@ -1026,7 +1030,7 @@ let lEdit=null;$('#lD').value=today();
 const ldList=(id,c)=>{c=c||vc(id);return invoices.filter(x=>x.kind==='tr'&&x.farm===id&&+x.cycle===c).sort((a,b)=>(+a.shed-+b.shed)||a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}))};
 const ldTotal=(id,c)=>ldList(id,c).reduce((a,x)=>a+num(x.n),0);
 function lReset(){lEdit=null;['#lNo','#lN','#lCg','#lP','#lNt'].forEach(q=>$(q).value='');$('#lSave').textContent='حفظ الإيصال';$('#lCancel').classList.add('hide')}
-function renderLoad(){if(!$('#lS'))return;const sl=shedList(cur),sv=$('#lS').value;$('#lS').innerHTML=sl.map((_,k)=>`<option value="${k+1}">حظيرة ${k+1}</option>`).join('');if(sv&&+sv<=sl.length)$('#lS').value=sv;
+function renderLoad(){if(!$('#lS'))return;renderLoadDays();const sl=shedList(cur),sv=$('#lS').value;$('#lS').innerHTML=sl.map((_,k)=>`<option value="${k+1}">حظيرة ${k+1}</option>`).join('');if(sv&&+sv<=sl.length)$('#lS').value=sv;
   const c=vc(cur),L=ldList(cur,c),h=vH(cur),R=shedRows(cur,h?h.end:today()),tot=L.reduce((a,x)=>a+num(x.n),0);
   $('#lTitle').textContent='المحصلة النهائية لكل حظيرة — '+nm(cur)+' (الدورة '+c+')';
   const per=sl.map((x,k)=>{const M=L.filter(v=>+v.shed===k+1);return{no:k+1,cnt:M.length,n:M.reduce((a,v)=>a+num(v.n),0),cg:M.reduce((a,v)=>a+num(v.cages),0),bal:R[k]?.balance??null,first:M.map(v=>v.date).sort()[0],last:M.map(v=>v.date).sort().pop()}});
@@ -1068,14 +1072,28 @@ $('#lX').addEventListener('click',async()=>{const m=$('#lMsg'),ids=(admin?IDS:[c
   catch(e){m.className='msg bad';m.textContent='تعذّر تجهيز ملف Excel — تأكد من الإنترنت وحدّث الصفحة وجرّب مرة ثانية.'}});
 /* إيصالات قديد 11/12 (تُضاف مرة واحدة من حساب المدير) */
 const SEED_Q=[[1001,1,7680,24,'4887'],[1002,1,7680,24,'3384'],[1003,1,5440,17,'3929'],[1004,2,2240,7,'3928'],[1005,2,7680,24,'4280'],[1006,2,7680,24,'4809'],[1007,2,3520,11,'4374'],[1008,3,4160,13,'4374'],[1009,3,7680,24,'4384'],[1010,3,7640,24,'6181'],[1011,3,2240,7,'4427'],[1012,4,5440,17,'4427'],[1013,4,7680,24,'3098'],
-  [1014,4,7680,24,'4810'],[1015,5,7680,24,''],[1016,5,7680,24,'4281'],[1017,5,4480,14,'6186'],[1018,6,3200,10,'6186'],[1019,6,7680,24,'4267'],[1020,6,7640,24,''],[1161,6,5440,17,''],[1162,7,2240,7,''],[1163,7,7680,24,''],[1164,7,7680,24,''],[1165,7,7680,24,'4287']];
+  [1014,4,7680,24,'4810'],[1015,5,7680,24,''],[1016,5,7680,24,'4281'],[1017,5,4480,14,'6186'],[1018,6,3200,10,'6186'],[1019,6,7680,24,'4267'],[1020,6,7640,24,''],[1161,6,5440,17,''],[1162,7,2240,7,''],[1163,7,7680,24,''],[1164,7,7680,24,''],[1165,7,7680,24,'4287'],
+  [1166,8,7680,24,'4892','2026-12-12'],[1167,8,7680,24,'4197','2026-12-12'],[1168,8,7520,24,'4429','2026-12-12'],[1169,8,3200,10,'4807','2026-12-12'],[1170,9,4480,14,'4807','2026-12-12'],[1171,9,7680,24,'4375','2026-12-12'],[1172,9,7680,24,'4371','2026-12-12'],[1173,9,5360,17,'4862','2026-12-12'],[1174,10,2240,7,'4862','2026-12-12'],[1175,10,7680,24,'5440','2026-12-12'],[1176,10,7680,24,'2297','2026-12-12'],[1177,10,5960,19,'4382','2026-12-12']];
 const SEED_R=[[1405,1,8064,24,'4367','2026-12-09'],[1406,1,8064,24,'4387','2026-12-09'],[1407,5,8064,24,'2297','2026-12-09'],[1408,1,5712,17,'4887','2026-12-09'],[1409,2,2352,7,'4887','2026-12-09'],[1410,5,8064,24,'4371','2026-12-09'],[1411,2,8064,24,'4809','2026-12-09'],[1412,5,5376,16,'4197','2026-12-09'],[1413,6,2688,8,'4197','2026-12-09'],[1414,2,8064,24,'3928','2026-12-09'],[1415,6,8064,24,'4380','2026-12-09'],[1416,6,8064,24,'6186','2026-12-09'],[1417,2,3360,10,'4381','2026-12-09'],[1418,3,4704,14,'4381','2026-12-09'],[1419,6,2982,9,'3384','2026-12-09'],[1420,7,5040,15,'3384','2026-12-09'],[1421,3,8064,24,'4375','2026-12-09'],[1422,7,8064,24,'4374','2026-12-09'],[1423,3,8064,24,'3098','2026-12-09'],[1424,7,8064,24,'4382','2026-12-09'],[1425,3,1680,5,'5440','2026-12-09'],[1426,4,6384,19,'5440','2026-12-09'],[1427,8,8064,24,'4427','2026-12-09'],[1428,4,8064,24,'4429','2026-12-09'],[1429,8,8064,24,'5010','2026-12-09'],[1430,4,7686,22,'4810','2026-12-09'],[1431,8,5040,15,'4824','2026-12-09'],[1432,9,3024,9,'4824','2026-12-09'],[1433,9,8064,24,'6929','2026-12-09'],[1434,9,7680,24,'4429','2026-12-11'],[1435,9,1920,6,'4552','2026-12-11'],[1436,10,5760,18,'4552','2026-12-11'],[1437,10,7680,24,'4375','2026-12-11'],[1438,10,7360,23,'4197','2026-12-11'],[1439,11,7680,24,'4892','2026-12-11'],[1440,11,7680,24,'4807','2026-12-11'],[1441,11,4880,16,'4382','2026-12-11'],[1442,12,7680,24,'2297','2026-12-11'],[1443,12,7680,24,'5440','2026-12-11'],[1444,12,5360,17,'4379','2026-12-11']];
 async function seedLoads(){if(!owner)return;try{
   for(const [no] of SEED_Q){const x=invoices.find(i=>i.id==='tr_f3_'+no);if(x&&+x.cycle!==23){const d={...x};delete d.id;try{await setDoc(doc(db,'invoices',x.id),{...d,cycle:23})}catch(e){}}}
   try{const a=await getDocFromServer(doc(db,'invoices','tr_f2_1404'));if(a.exists())await deleteDoc(doc(db,'invoices','tr_f2_1404'))}catch(e){}
   try{const b=await getDocFromServer(doc(db,'invoices','tr_f2_1432'));if(b.exists()&&+b.data().n===2940)await setDoc(doc(db,'invoices','tr_f2_1432'),{...b.data(),n:3024})}catch(e){}
-  for(const [no,,n,,plate] of SEED_R){const x=invoices.find(i=>i.id==='tr_f2_'+no);if(!x)continue;const up={};if(+x.cycle!==25)up.cycle=25;if(!x.plate&&plate)up.plate=plate;if(no===1430&&+x.n===8064)up.n=7686;if(no===1432&&+x.n===2940)up.n=3024;if(Object.keys(up).length)try{await setDoc(doc(db,'invoices',x.id),Object.fromEntries(Object.entries({...x,...up}).filter(([k])=>k!=='id')))}catch(e){}}const ALL=[...SEED_Q.map(x=>['f3',...x,'2026-12-11']),...SEED_R.map(x=>['f2',...x])];
+  for(const [no,,n,,plate] of SEED_R){const x=invoices.find(i=>i.id==='tr_f2_'+no);if(!x)continue;const up={};if(+x.cycle!==25)up.cycle=25;if(!x.plate&&plate)up.plate=plate;if(no===1430&&+x.n===8064)up.n=7686;if(no===1432&&+x.n===2940)up.n=3024;if(Object.keys(up).length)try{await setDoc(doc(db,'invoices',x.id),Object.fromEntries(Object.entries({...x,...up}).filter(([k])=>k!=='id')))}catch(e){}}const ALL=[...SEED_Q.map(x=>['f3',x[0],x[1],x[2],x[3],x[4],x[5]||'2026-12-11']),...SEED_R.map(x=>['f2',...x])];
   for(const [fm,no,shed,n,cages,plate,date] of ALL){const did='tr_'+fm+'_'+no;if(invoices.some(x=>x.id===did))continue;const f=await getDocFromServer(doc(db,'invoices',did));if(f.exists())continue;await setDoc(doc(db,'invoices',did),{kind:'tr',farm:fm,cycle:fm==='f2'?25:23,no:String(no),date,shed,n,cages,plate,note:'',by:auth.currentUser.email,at:new Date().toISOString()})}console.log('seedLoads done')}catch(e){console.warn('seedLoads',e)}}
+
+function renderLoadDays(){if(!$('#lDayT'))return;const ids=admin?IDS:[cur];
+  const C={};ids.forEach(id=>{const cs=invoices.filter(x=>x.kind==='tr'&&x.farm===id&&+x.shed).map(x=>+x.cycle);C[id]=VIEW[id]?+VIEW[id]:cs.length?Math.max(...cs):cyc(id)});
+  const L=ids.flatMap(id=>ldList(id,C[id])).filter(x=>+x.shed&&num(x.n));const days=[...new Set(L.map(x=>x.date))].sort();
+  const cell=(M)=>M.length?`<b>${fmt(M.reduce((a,x)=>a+num(x.n),0))}</b><div class="note" style="font-size:11px">${M.length} إيصال · ح${[...new Set(M.map(x=>+x.shed))].sort((a,b)=>a-b).join('، ح')}</div>`:'—';
+  const tot=M=>M.reduce((a,x)=>a+num(x.n),0);
+  $('#lDayT').innerHTML=`<thead><tr><th>التاريخ</th>${ids.map(id=>`<th>${esc(nm(id))}<div class="note" style="font-size:11px">الدورة ${C[id]}</div></th>`).join('')}<th>المجموع</th></tr></thead><tbody>`+
+    (days.length?days.map(d=>`<tr><td class="c" style="white-space:nowrap"><b>${dshort(d)}</b></td>${ids.map(id=>`<td class="c">${cell(L.filter(x=>x.farm===id&&x.date===d))}</td>`).join('')}<td class="c"><b style="font-size:16px">${fmt(tot(L.filter(x=>x.date===d)))}</b><div class="note" style="font-size:11px">${L.filter(x=>x.date===d).length} إيصال</div></td></tr>`).join('')+
+      `<tr style="font-weight:700;background:var(--bg)"><td class="c">المجموع</td>${ids.map(id=>{const M=L.filter(x=>x.farm===id);return`<td class="c">${M.length?fmt(tot(M)):'—'}<div class="note" style="font-size:11px">${M.length?M.length+' إيصال · '+[...new Set(M.map(x=>x.date))].length+' يوم':''}</div></td>`}).join('')}<td class="c" style="font-size:16px">${fmt(tot(L))}<div class="note" style="font-size:11px">${L.length} إيصال</div></td></tr>`
+    :`<tr><td colspan="${ids.length+2}" class="empty">ما فيه تحميل مسجّل</td></tr>`)+'</tbody>';
+  $('#lDayD').innerHTML=`<thead><tr><th>التاريخ</th><th>المزرعة</th><th>الحظيرة</th><th>الإيصالات</th><th>العدد</th></tr></thead><tbody>`+
+    days.map(d=>ids.map(id=>{const M=L.filter(x=>x.farm===id&&x.date===d);return [...new Set(M.map(x=>+x.shed))].sort((a,b)=>a-b).map(sh=>{const S=M.filter(x=>+x.shed===sh);return`<tr><td class="c" style="white-space:nowrap">${dshort(d)}</td><td>${esc(nm(id))}</td><td class="c">${sh}</td><td class="c" style="font-size:12px">${S.map(x=>esc(x.no)).join('، ')}</td><td class="c"><b>${fmt(tot(S))}</b></td></tr>`}).join('')}).join('')).join('')+'</tbody>'}
+$('#lTabs').addEventListener('click',e=>{const b=e.target.closest('[data-lt]');if(!b)return;$('#lTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const d=b.dataset.lt==='days';$('#lDays').classList.toggle('hide',!d);$('#lMain').classList.toggle('hide',d);$('#lF').classList.toggle('hide',d);renderLoadDays()});
 
 /* ---------- cycle summary ---------- */
 const trShed=(L,k)=>L.filter(x=>+x.shed===k).reduce((a,x)=>a+num(x.n),0);
