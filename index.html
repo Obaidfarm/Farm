@@ -507,13 +507,7 @@ async function fixSheds(){if(!owner)return;const need=id=>+farms[id]?.cycle===FI
     for(const id in FIXB){const f=v[id];if(!f||+f.cycle!==FIXB[id].c)continue;const n=FIXB[id].b.length,cur0=f.sheds||[];if(cur0.reduce((a,x)=>a+(+x?.birds||0),0))continue;
       v[id]={...f,shedCount:f.shedCount||n,sheds:FIXB[id].b.map((b,k)=>({...(cur0[k]||{}),birds:b,feed0:+cur0[k]?.feed0||0,start:cur0[k]?.start||f.start||''}))};ch=true}
     if(ch){await setDoc(doc(db,'settings','farms'),v);console.log('fixSheds: restored')}}catch(e){console.warn('fixSheds',e)}}
-async function undoF3(){if(!owner||today()>'2026-12-14'||+farms.f3?.cycle!==24)return;
-  try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),f=v.f3;if(!f||+f.cycle!==24)return;
-    const H=[...(f.history||[])],i=H.map(h=>+h.cycle).lastIndexOf(23);if(i<0||!H[i].cfg)return;const h=H[i];H.splice(i,1);
-    v.f3={...f,...h.cfg,cycle:23,cycleStart:'',history:H};await setDoc(doc(db,'settings','farms'),v);
-    for(const x of invoices.filter(x=>x.farm==='f3'&&+x.cycle===24)){const d={...x};delete d.id;await setDoc(doc(db,'invoices',x.id),{...d,cycle:23})}
-    console.log('undoF3 done')}catch(e){console.warn('undoF3',e)}}
-async function fixHist(){if(!owner)return;await fixSheds();await undoF3();await seedLoads();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
+async function fixHist(){if(!owner)return;await fixSheds();await seedLoads();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
   const bad=h=>+h.cycle===19&&(!h.cfg||!(h.cfg.sheds||[]).reduce((a,x)=>a+(+x.birds||0),0)||h.start!=='2026-11-03');
   if(!(farms.f1?.history||[]).some(bad))return;
   try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),hh=[...(v.f1?.history||[])];if(!hh.some(bad))return;
