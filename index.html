@@ -207,7 +207,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
     </section>
 
     <section class="view" id="v-sum">
-      <div class="note" style="margin-bottom:10px">ملخص كل دورة: المستلم، والموجود حسب الحركة اليومية، والمحمّل في الترلات، والعلف من الفواتير، وFCR. لعرض دورة منتهية اخترها من شريط «📂 عرض الدورة» فوق.</div>
+      <div class="note" style="margin-bottom:10px">ملخص كل دورة: المستلم، والموجود حسب الحركة اليومية، والمحمّل في الترلات، والعلف من الفواتير، وFCR. اختر الدورة من الأزرار فوق كل مزرعة.</div>
       <div id="sumBox"></div>
     </section>
 
@@ -507,7 +507,13 @@ async function fixSheds(){if(!owner)return;const need=id=>+farms[id]?.cycle===FI
     for(const id in FIXB){const f=v[id];if(!f||+f.cycle!==FIXB[id].c)continue;const n=FIXB[id].b.length,cur0=f.sheds||[];if(cur0.reduce((a,x)=>a+(+x?.birds||0),0))continue;
       v[id]={...f,shedCount:f.shedCount||n,sheds:FIXB[id].b.map((b,k)=>({...(cur0[k]||{}),birds:b,feed0:+cur0[k]?.feed0||0,start:cur0[k]?.start||f.start||''}))};ch=true}
     if(ch){await setDoc(doc(db,'settings','farms'),v);console.log('fixSheds: restored')}}catch(e){console.warn('fixSheds',e)}}
-async function fixHist(){if(!owner)return;await fixSheds();await seedLoads();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
+async function undoF3(){if(!owner||today()>'2026-12-14'||+farms.f3?.cycle!==24)return;
+  try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),f=v.f3;if(!f||+f.cycle!==24)return;
+    const H=[...(f.history||[])],i=H.map(h=>+h.cycle).lastIndexOf(23);if(i<0||!H[i].cfg)return;const h=H[i];H.splice(i,1);
+    v.f3={...f,...h.cfg,cycle:23,cycleStart:'',history:H};await setDoc(doc(db,'settings','farms'),v);
+    for(const x of invoices.filter(x=>x.farm==='f3'&&+x.cycle===24)){const d={...x};delete d.id;await setDoc(doc(db,'invoices',x.id),{...d,cycle:23})}
+    console.log('undoF3 done')}catch(e){console.warn('undoF3',e)}}
+async function fixHist(){if(!owner)return;await fixSheds();await undoF3();await seedLoads();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
   const bad=h=>+h.cycle===19&&(!h.cfg||!(h.cfg.sheds||[]).reduce((a,x)=>a+(+x.birds||0),0)||h.start!=='2026-11-03');
   if(!(farms.f1?.history||[]).some(bad))return;
   try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),hh=[...(v.f1?.history||[])];if(!hh.some(bad))return;
@@ -1073,22 +1079,27 @@ async function seedLoads(){if(!owner)return;try{
 const trShed=(L,k)=>L.filter(x=>+x.shed===k).reduce((a,x)=>a+num(x.n),0);
 const ldDoc=(id,c)=>invoices.find(x=>x.id==='ld_'+id+'_c'+c);
 function lastW(id,c){for(const a of [...AGES].sort((x,y)=>y-x)){const F=wFarm(id,a,c);if(F&&F.sum)return{a,kg:F.avg/1000}}return null}
-function cycSum(id){const c=vc(id),h=vH(id),date=h?h.end:today(),F=cfgAt(id,date),sl=shedList(id,F),R=shedRows(id,date),L=ldList(id,c);
+let sumSel={};
+const curStarted=id=>{const cs=cycStart(id),st=farmStart(id);return entries.some(e=>e.farm===id&&inCycle(id,e.date))||(st&&st<=today()&&!cs)||(cs&&cs<=today()&&entries.some(e=>e.farm===id&&e.date>=cs))};
+function sumCycles(id){const H=(farms[id]?.history||[]).map(h=>+h.cycle).sort((a,b)=>a-b);return[...H,cyc(id)]}
+function sumDefault(id){if(VIEW[id])return +VIEW[id];const H=(farms[id]?.history||[]);return !curStarted(id)&&H.length?Math.max(...H.map(h=>+h.cycle)):cyc(id)}
+function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].history||[]).find(x=>+x.cycle===c),date=h?h.end:today(),F=cfgAt(id,date),sl=shedList(id,F),R=shedRows(id,date),L=ldList(id,c);
   const S=sl.map((x,k)=>{const rec=+x.birds||0,alive=R[k]?.balance??null,ld=trShed(L,k+1);return{no:k+1,rec,alive,mort:alive!=null?rec-alive:null,ld,diff:alive!=null&&ld?alive-ld:null}});
-  const rec=S.reduce((a,x)=>a+x.rec,0)||+F.birds||0,alive=S.reduce((a,x)=>a+(x.alive||0),0),ld=L.reduce((a,x)=>a+num(x.n),0);
+  const rec=S.reduce((a,x)=>a+x.rec,0)||+F.birds||0,alive=S.reduce((a,x)=>a+(x.alive||0),0),ld=L.reduce((a,x)=>a+num(x.n),0)||num(ldDoc(id,c)?.total);
   const IL=invList(id,c),tons=IL.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0),kg=tons*1000;
   const D=ldDoc(id,c),lw=lastW(id,c),avgW=num(D?.avgW)||(lw?lw.kg:0),wSrc=num(D?.avgW)?'مُدخل يدويًا':lw?`من أوزان عمر ${lw.a}`:'';
   const base=ld||alive,liveKg=base*avgW,fcr=liveKg?kg/liveKg:null;
   return{id,c,h,date,S,rec,alive,mort:rec-alive,ld,nL:L.length,tons,kg,nInv:IL.length,avgW,wSrc,liveKg,fcr,base,done:!!h}}
-function renderSum(){const B=$('#sumBox');if(!B||document.activeElement?.closest('#sumBox'))return;const ids=admin?IDS:[cur];const pc=(a,b)=>b?fmt(a/b*100,2)+'%':'—';
-  B.innerHTML=ids.map(id=>{const X=cycSum(id),df=X.ld?X.alive-X.ld:null;
+function renderSum(){const B=$('#sumBox');if(!B||document.activeElement?.matches('#sumBox input'))return;const ids=admin?IDS:[cur];const pc=(a,b)=>b?fmt(a/b*100,2)+'%':'—';
+  B.innerHTML=ids.map(id=>{const X=cycSum(id,sumSel[id]),df=X.ld?X.alive-X.ld:null;
+    const chips=sumCycles(id).map(c=>`<button type="button" class="pvFb${c===X.c?' on':''}" data-sumf="${id}" data-sumc="${c}">دورة ${c}${c===cyc(id)?' (الحالية)':''}</button>`).join('');
     const row=(k,v,n='',hl)=>`<tr${hl?' style="background:var(--bg);font-weight:700"':''}><td>${k}</td><td class="c" style="font-size:16px"><b>${v}</b></td><td class="note">${n}</td></tr>`;
-    return `<div class="card" style="margin-bottom:16px"><h2 style="margin:0 0 4px">${esc(nm(id))} — الدورة ${X.c}${X.done?' (منتهية)':''}</h2><div class="note" style="margin-bottom:10px">حتى ${dshort(X.date)}</div>
+    return `<div class="card" style="margin-bottom:16px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chips}</div><h2 style="margin:0 0 4px">${esc(nm(id))} — الدورة ${X.c}${X.done?' (منتهية)':''}</h2><div class="note" style="margin-bottom:10px">حتى ${dshort(X.date)}</div>
       <div class="scroll"><table class="sheds" style="font-size:14px"><tbody>
       ${row('الدجاج المستلم',fmt(X.rec),'مجموع استلام الحظائر')}
       ${row('النفوق حسب الحركة اليومية',fmt(X.mort),pc(X.mort,X.rec)+' من المستلم')}
       ${row('الموجود حسب الحركة اليومية',fmt(X.alive),'المستلم − النفوق المسجّل',1)}
-      ${row('الدجاج المحمّل في الترلات',X.ld?fmt(X.ld):'—',X.nL?X.nL+' إيصال':'ما فيه إيصالات تحميل',1)}
+      ${row('الدجاج المحمّل في الترلات',X.ld?fmt(X.ld):'—',X.nL?X.nL+' إيصال':X.ld?'المحمّل الكلي المُدخل':'ما فيه إيصالات تحميل',1)}
       ${row(df==null?'الفرق (الموجود − المحمّل)':df>=0?'الفرق: نقص (الموجود أكثر من المحمّل)':'الفرق: زيادة (المحمّل أكثر من الموجود)',df==null?'—':fmt(Math.abs(df)),df==null?'':pc(Math.abs(df),X.rec)+' من المستلم')}
       ${row('نسبة المحمّل من المستلم',X.ld?pc(X.ld,X.rec):'—','')}
       ${row('علف الفواتير',fmt(X.tons,2)+' طن',X.nInv+' فاتورة')}
@@ -1102,7 +1113,8 @@ function renderSum(){const B=$('#sumBox');if(!B||document.activeElement?.closest
       X.S.map(x=>`<tr><td class="c">${x.no}</td><td class="c">${fmt(x.rec)}</td><td class="c">${x.mort!=null?fmt(x.mort):'—'}</td><td class="c">${x.alive!=null?fmt(x.alive):'—'}</td><td class="c"><b>${x.ld?fmt(x.ld):'—'}</b></td><td class="c">${x.diff!=null?fmt(x.diff):'—'}</td></tr>`).join('')+
       `<tr style="font-weight:700"><td class="c">المجموع</td><td class="c">${fmt(X.rec)}</td><td class="c">${fmt(X.mort)}</td><td class="c">${fmt(X.alive)}</td><td class="c">${fmt(X.ld)}</td><td class="c">${df!=null?fmt(X.S.reduce((a,x)=>a+(x.diff||0),0)):'—'}</td></tr></tbody></table></div></details>
       <div class="msg" data-swmsg="${id}"></div></div>`}).join('')}
-$('#sumBox').addEventListener('click',async e=>{const b=e.target.closest('[data-swsave]');if(!b)return;const id=b.dataset.swsave,c=+b.dataset.c,v=num($(`[data-sw="${id}"]`).value),m=$(`[data-swmsg="${id}"]`),did='ld_'+id+'_c'+c;
+$('#sumBox').addEventListener('click',async e=>{const ch=e.target.closest('[data-sumc]');if(ch){sumSel[ch.dataset.sumf]=+ch.dataset.sumc;renderSum();return}
+  const b=e.target.closest('[data-swsave]');if(!b)return;const id=b.dataset.swsave,c=+b.dataset.c,v=num($(`[data-sw="${id}"]`).value),m=$(`[data-swmsg="${id}"]`),did='ld_'+id+'_c'+c;
   const old={...(invoices.find(x=>x.id===did)||{})};delete old.id;
   try{await setDoc(doc(db,'invoices',did),{...old,kind:'ld',farm:id,cycle:c,avgW:v||'',by:auth.currentUser.email,at:new Date().toISOString()});document.activeElement?.blur();renderSum();const mm=$(`[data-swmsg="${id}"]`);if(mm){mm.className='msg ok';mm.textContent=v?'تم حفظ متوسط الوزن.':'رجع للوزن من صفحة الأوزان.'}}
   catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+x.message}});
