@@ -1036,18 +1036,20 @@ $('#lF').addEventListener('submit',async e=>{e.preventDefault();const m=$('#lMsg
   catch(x){m.className='msg bad';m.textContent=x.code==='permission-denied'?'لا توجد صلاحية للحفظ.':'تعذّر الحفظ: '+x.message}});
 $('#lX').addEventListener('click',async()=>{const m=$('#lMsg'),ids=(admin?IDS:[cur]).filter(id=>ldList(id).length||id===cur);m.className='msg';m.textContent='جارٍ تجهيز الملف…';
   try{if(!window.ExcelJS)throw 0;const wb=new ExcelJS.Workbook(),thin={style:'thin',color:{argb:'FF000000'}},B={top:thin,left:thin,bottom:thin,right:thin},HF={type:'pattern',pattern:'solid',fgColor:{argb:'FFDFE9E2'}};
-    const put=(ws,r,c,v,o={})=>{const x=ws.getCell(r,c);x.value=v===''||v==null?null:v;x.border=B;x.alignment={horizontal:'center',vertical:'middle'};x.font={name:'Arial',bold:!!o.b,size:o.sz||11};if(o.f)x.fill=o.f;if(typeof v==='number')x.numFmt='#,##0';return x};
+    const put=(ws,r,c,v,o={})=>{const x=ws.getCell(r,c);x.value=v===''||v==null?null:v;x.border=B;x.alignment={horizontal:'center',vertical:'middle'};x.font={name:'Arial',bold:!!o.b,size:o.sz||11};if(o.f)x.fill=o.f;if(typeof v==='number')x.numFmt='#,##0;-#,##0';return x};
     for(const id of ids){const L=ldList(id),sl=shedList(id),ws=wb.addWorksheet(nm(id).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,28),{views:[{rightToLeft:true}]});
-      [12,12,9,11,9,11,18,14].forEach((w,i)=>ws.getColumn(i+1).width=w);
+      [12,13,9,16,22,11,18,14].forEach((w,i)=>ws.getColumn(i+1).width=w);
       ws.getCell(1,1).value=`إيصالات التحميل — ${nm(id)} — الدورة ${vc(id)}`;ws.getCell(1,1).font={name:'Arial',bold:true,size:14};
       let r=3;['رقم الإيصال','التاريخ','الحظيرة','العدد','الأقفاص','السيارة','ملاحظة','إجمالي الحظيرة'].forEach((h,i)=>put(ws,r,i+1,h,{b:1,f:HF}));r++;let run=0;
       L.forEach((x,i)=>{if(i===0||+L[i-1].shed!==+x.shed)run=0;run+=num(x.n);const end=i===L.length-1||+L[i+1].shed!==+x.shed;
         [x.no||'',x.date.slice(8,10)+'/'+x.date.slice(5,7)+'/'+x.date.slice(0,4),+x.shed,num(x.n),num(x.cages)||'',x.plate||'',x.note||'',end?run:''].forEach((v,c)=>put(ws,r,c+1,v,{b:c===7}));r++});
       put(ws,r,1,'المجموع الكلي',{b:1,f:HF});put(ws,r,2,'',{f:HF});put(ws,r,3,'',{f:HF});put(ws,r,4,L.reduce((a,x)=>a+num(x.n),0),{b:1,f:HF});put(ws,r,5,L.reduce((a,x)=>a+num(x.cages),0),{b:1,f:HF});put(ws,r,6,'',{f:HF});put(ws,r,7,'',{f:HF});put(ws,r,8,L.reduce((a,x)=>a+num(x.n),0),{b:1,f:HF});
       r+=3;ws.getCell(r,1).value='المحصلة النهائية لكل حظيرة';ws.getCell(r,1).font={name:'Arial',bold:true,size:13};r++;
-      ['الحظيرة','عدد الإيصالات','المحمّل'].forEach((h,i)=>put(ws,r,i+1,h,{b:1,f:HF}));r++;
-      sl.forEach((_,k)=>{const M=L.filter(v=>+v.shed===k+1);put(ws,r,1,k+1);put(ws,r,2,M.length||'');put(ws,r,3,M.reduce((a,v)=>a+num(v.n),0)||'',{b:1});r++});
-      put(ws,r,1,'المجموع',{b:1,f:HF});put(ws,r,2,L.length,{b:1,f:HF});put(ws,r,3,L.reduce((a,x)=>a+num(x.n),0),{b:1,f:HF})}
+      ['الحظيرة','عدد الإيصالات','الأقفاص','الرصيد في البرنامج','المحمّل (المحصلة النهائية)','الفرق'].forEach((h,i)=>put(ws,r,i+1,h,{b:1,f:HF}));r++;
+      const hh=vH(id),RR=shedRows(id,hh?hh.end:today());let tb=0,td=0,tc=0;
+      sl.forEach((_,k)=>{const M=L.filter(v=>+v.shed===k+1),n=M.reduce((a,v)=>a+num(v.n),0),cg=M.reduce((a,v)=>a+num(v.cages),0),bal=RR[k]?.balance??null,df=n&&bal!=null?bal-n:'';tb+=bal||0;tc+=cg;if(df!=='')td+=df;
+        put(ws,r,1,k+1);put(ws,r,2,M.length||'');put(ws,r,3,cg||'');put(ws,r,4,bal??'');put(ws,r,5,n||'',{b:1});put(ws,r,6,df,{b:1});r++});
+      put(ws,r,1,'المجموع',{b:1,f:HF});put(ws,r,2,L.length,{b:1,f:HF});put(ws,r,3,tc,{b:1,f:HF});put(ws,r,4,tb,{b:1,f:HF});put(ws,r,5,L.reduce((a,x)=>a+num(x.n),0),{b:1,f:HF});put(ws,r,6,td,{b:1,f:HF})}
     const buf=await wb.xlsx.writeBuffer();save(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`التحميل-${ids.length===1?nm(ids[0]).replace(/\s+/g,'-')+'-':''}${today()}.xlsx`);m.className='msg ok';m.textContent='تم تنزيل ملف Excel.'}
   catch(e){m.className='msg bad';m.textContent='تعذّر تجهيز ملف Excel — تأكد من الإنترنت وحدّث الصفحة وجرّب مرة ثانية.'}});
 /* إيصالات قديد 11/12 (تُضاف مرة واحدة من حساب المدير) */
