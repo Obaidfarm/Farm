@@ -99,6 +99,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
     <a href="#feed" data-v="feed">فواتير العلف</a>
     <a href="#weights" data-v="weights">الأوزان</a>
     <a href="#meds" data-v="meds">الدواء</a>
+    <a href="#load" data-v="load">التحميل</a>
     <a href="#notes" data-v="notes">الملاحظات<span class="nbadge hide" id="nBadge"></span></a>
     <a href="#docs" data-v="docs">المستندات</a>
     <a href="#dash" data-v="dash" class="adm">المتابعة</a>
@@ -181,6 +182,27 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
       </form>
       <h2 id="mTitle">برنامج الدواء اليومي</h2>
       <div class="card scroll"><table class="sheds" id="mTable" style="font-size:14px"></table></div>
+    </section>
+
+    <section class="view" id="v-load">
+      <form class="card" id="lF" style="display:grid;gap:12px">
+        <div id="pickWrap9"><div class="note" style="margin-bottom:6px">المزرعة</div><div class="farms" id="pick9"></div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+          <label>رقم الإيصال<input id="lNo" maxlength="20" inputmode="numeric"></label>
+          <label>تاريخ التحميل<input type="date" id="lD"></label>
+          <label>الحظيرة<select id="lS"></select></label>
+          <label>عدد الدجاج<input id="lN" inputmode="numeric"></label>
+          <label>عدد الأقفاص<input id="lCg" inputmode="numeric"></label>
+          <label>رقم السيارة<input id="lP" maxlength="20"></label>
+          <label>ملاحظة<input id="lNt" maxlength="150"></label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="lSave" type="submit">حفظ الإيصال</button><button class="ghost hide" type="button" id="lCancel">إلغاء التعديل</button><button class="ghost" type="button" id="lX">تنزيل Excel</button></div>
+        <div class="msg" id="lMsg"></div>
+      </form>
+      <h2 id="lTitle">المحصلة النهائية لكل حظيرة</h2>
+      <div class="card scroll"><table class="sheds" id="lSum" style="font-size:14px"></table></div>
+      <h2>إيصالات التحميل</h2>
+      <div class="card scroll"><table class="sheds" id="lTable" style="font-size:14px"></table></div>
     </section>
 
     <section class="view" id="v-notes">
@@ -446,7 +468,7 @@ onAuthStateChanged(auth,async u=>{unsubs.forEach(f=>f());notedIds=null;hiSeen=nu
   $('#conn').textContent='';
   $('#login').classList.add('hide');$('#app').classList.remove('hide');permUI();$('#nav').classList.remove('hide');
   document.querySelectorAll('.adm').forEach(a=>a.classList.toggle('hide',!admin));document.querySelectorAll('.own').forEach(a=>a.classList.toggle('hide',!owner));
-  $('#pickWrap').classList.toggle('hide',!admin);$('#pickWrap2').classList.toggle('hide',!admin);$('#pickWrap3').classList.toggle('hide',!admin);$('#pickWrap4').classList.toggle('hide',!admin);$('#pick5').classList.toggle('hide',!admin);$('#pickWrap8').classList.toggle('hide',!admin);
+  $('#pickWrap').classList.toggle('hide',!admin);$('#pickWrap2').classList.toggle('hide',!admin);$('#pickWrap3').classList.toggle('hide',!admin);$('#pickWrap4').classList.toggle('hide',!admin);$('#pickWrap9').classList.toggle('hide',!admin);$('#pick5').classList.toggle('hide',!admin);$('#pickWrap8').classList.toggle('hide',!admin);
   cur=myFarm||cur;invFarm=myFarm||invFarm;$('#invPickWrap').classList.toggle('hide',!admin);
   $('#whoami').textContent=(owner?'المدير':admin?'المشرف':nm(myFarm))+' · '+u.email;
   all();renderShedForm();renderFeedForm();start();if(admin)startChicks();if(owner){startSalaries();setTimeout(fixHist,5000)}show();setTimeout(notesWatch,0);});
@@ -459,7 +481,7 @@ function start(){
   unsubs.push(onSnapshot(doc(db,'settings','farms'),onFarms,e=>{setWarn('تنبيه: تعذّر قراءة إعدادات المزارع ('+(e.code||e.message)+'). الأرقام المعروضة غير صحيحة — تأكد من قواعد Firebase.')}));
   getDocFromServer(doc(db,'settings','farms')).then(onFarms).catch(e=>{if(e.code!=='unavailable')setWarn('تنبيه: تعذّر الاتصال بقاعدة البيانات لقراءة الإعدادات ('+(e.code||e.message)+').')});
   const iq=admin?collection(db,'invoices'):query(collection(db,'invoices'),where('farm','==',myFarm));
-  unsubs.push(onSnapshot(iq,sn=>{invoices=sn.docs.map(x=>({id:x.id,...x.data()}));renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();else renderWTable();if(!document.activeElement?.closest('#mF'))renderMeds();else renderMedTable();renderPast();renderNotes();noteAlerts()},e=>{$('#invTable').innerHTML=`<tr><td class="empty">${e.code==='permission-denied'?'لا توجد صلاحية لفواتير العلف — حدّث قواعد Firestore.':esc(e.message)}</td></tr>`}));
+  unsubs.push(onSnapshot(iq,sn=>{invoices=sn.docs.map(x=>({id:x.id,...x.data()}));renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();else renderWTable();if(!document.activeElement?.closest('#mF'))renderMeds();else renderMedTable();renderLoad();renderPast();renderNotes();noteAlerts()},e=>{$('#invTable').innerHTML=`<tr><td class="empty">${e.code==='permission-denied'?'لا توجد صلاحية لفواتير العلف — حدّث قواعد Firestore.':esc(e.message)}</td></tr>`}));
   const fq=admin?collection(db,'files'):query(collection(db,'files'),where('farm','==',myFarm));
   unsubs.push(onSnapshot(fq,sn=>{files=sn.docs.map(x=>({id:x.id,...x.data()}));renderDocs()},e=>{files=null;renderDocs(e)}));
   const q=admin?collection(db,'entries'):query(collection(db,'entries'),where('farm','==',myFarm));
@@ -479,7 +501,7 @@ async function fixSheds(){if(!owner)return;const need=id=>+farms[id]?.cycle===FI
     for(const id in FIXB){const f=v[id];if(!f||+f.cycle!==FIXB[id].c)continue;const n=FIXB[id].b.length,cur0=f.sheds||[];if(cur0.reduce((a,x)=>a+(+x?.birds||0),0))continue;
       v[id]={...f,shedCount:f.shedCount||n,sheds:FIXB[id].b.map((b,k)=>({...(cur0[k]||{}),birds:b,feed0:+cur0[k]?.feed0||0,start:cur0[k]?.start||f.start||''}))};ch=true}
     if(ch){await setDoc(doc(db,'settings','farms'),v);console.log('fixSheds: restored')}}catch(e){console.warn('fixSheds',e)}}
-async function fixHist(){if(!owner)return;await fixSheds();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
+async function fixHist(){if(!owner)return;await fixSheds();await seedLoads();try{if(!invoices.some(x=>x.id==='ld_f1_c19'))await setDoc(doc(db,'invoices','ld_f1_c19'),{kind:'ld',farm:'f1',cycle:19,date:'2026-12-07',total:390122,by:auth.currentUser.email,at:new Date().toISOString()})}catch(e){}
   const bad=h=>+h.cycle===19&&(!h.cfg||!(h.cfg.sheds||[]).reduce((a,x)=>a+(+x.birds||0),0)||h.start!=='2026-11-03');
   if(!(farms.f1?.history||[]).some(bad))return;
   try{const sn=await getDocFromServer(doc(db,'settings','farms'));if(!sn.exists())return;const v=sn.data(),hh=[...(v.f1?.history||[])];if(!hh.some(bad))return;
@@ -542,16 +564,16 @@ $('#dcTable').addEventListener('click',async e=>{const b=e.target.closest('butto
   catch(err){if(w)w.close();m.className='msg bad';m.textContent='تعذّر فتح المستند: '+(err.message||err)}});
 
 /* ---------- views ---------- */
-function show(){let v=location.hash.slice(1);if(!['entry','sfeed','dash','settings','feed','weights','meds','notes','docs','salaries','salnotes','chicks'].includes(v)||(!admin&&!['entry','sfeed','feed','weights','meds','notes','docs'].includes(v))||(!owner&&['salaries','salnotes','settings'].includes(v)))v=admin?'dash':'entry';
+function show(){let v=location.hash.slice(1);if(!['entry','sfeed','dash','settings','feed','weights','meds','notes','docs','salaries','salnotes','chicks','load'].includes(v)||(!admin&&!['entry','sfeed','feed','weights','meds','notes','docs','load'].includes(v))||(!owner&&['salaries','salnotes','settings'].includes(v)))v=admin?'dash':'entry';
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='dash')drawChart()}
 addEventListener('hashchange',show);
 
 /* ---------- entry (per shed) ---------- */
 $('#d').value=today();$('#d').max=addDays(today(),1);$('#d2').value=today();$('#d2').max=addDays(today(),1);$('#xd').value=today();$('#xd').max=today();
-function renderPick(){$('#pick8').innerHTML=$('#pick5').innerHTML=$('#pick4').innerHTML=$('#pick3').innerHTML=$('#pick2').innerHTML=$('#pick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" style="--c:${col(id)}" class="${id===cur?'on':''}">${esc(nm(id))}</button>`).join('');
+function renderPick(){$('#pick9').innerHTML=$('#pick8').innerHTML=$('#pick5').innerHTML=$('#pick4').innerHTML=$('#pick3').innerHTML=$('#pick2').innerHTML=$('#pick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" style="--c:${col(id)}" class="${id===cur?'on':''}">${esc(nm(id))}</button>`).join('');
   $('#lastT').textContent='آخر 7 أيام — '+nm(cur)}
-['#pick','#pick2','#pick3','#pick4','#pick5','#pick8'].forEach(s=>$(s).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.id;renderPick();renderWeights();renderMeds();renderNotes();renderDocs();renderShedForm();renderFeedForm();renderLast()}));
+['#pick','#pick2','#pick3','#pick4','#pick5','#pick8','#pick9'].forEach(s=>$(s).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.id;renderPick();renderWeights();renderMeds();renderNotes();renderDocs();renderShedForm();renderFeedForm();renderLast();lReset();renderLoad()}));
 $('#d').addEventListener('change',renderShedForm);$('#d2').addEventListener('change',renderFeedForm);
 function renderShedForm(){const date=$('#d').value||today(),rows=shedRows(cur,date),e=entryOf(cur,date);
   const v=x=>x==null?'':x;
@@ -657,7 +679,7 @@ function pastDetail(id,h){const E=entries.filter(e=>e.farm===id&&e.date>=h.start
   const S=sh.map((x,k)=>({no:k+1,b:+x.birds||0,st:x.start||'',m:0,fin:0,fout:0,f0:+x.feed0||0}));
   const rows=E.map(e=>{const m=+e.mortality||0;cum+=m;let fd=0;S.forEach((x,k)=>{const d=e.sheds?.[k];x.m+=shedTotal(d);x.fin+=num(d?.r);x.fout+=num(d?.f);fd+=num(d?.f)});
     return{date:e.date,age:dayDiff(e.date,h.start)+1,m,bal:rec?rec-cum:null,feed:fd,cp:rec?cum/rec*100:null}});
-  const LD=invoices.find(x=>x.id==='ld_'+id+'_c'+h.cycle),dlv=num(LD?.total),ldE=LD?.endDate||'';
+  const LD=invoices.find(x=>x.id==='ld_'+id+'_c'+h.cycle),dlv=num(LD?.total)||ldTotal(id,+h.cycle),ldE=LD?.endDate||'';
   const unit=h.cfg?.unit||'كيس',mort=h.mort??cum,alive=h.alive??(rec-cum),fb=h.feedBags||S.reduce((a,x)=>a+x.fout,0);
   const box=[['الدورة',h.cycle],['من',dshort(h.start)],['إلى',dshort(h.end)],['الأيام',h.days||rows.length],['المستلم',fmt(rec)],['النفوق',fmt(mort)+(rec?' ('+fmt(mort/rec*100,2)+'%)':'')],['الحي في نهاية الدورة',fmt(alive)],['المحمّل الكلي في الترلات',dlv?fmt(dlv):'—'],['الفرق (الحي − المحمّل)',dlv?fmt(alive-dlv):'—'],['تاريخ نهاية التحميل',ldE?dshort(ldE)+' (عمر '+(dayDiff(ldE,h.start)+1)+')':'—'],['علف العنابر',fmt(fb,2)+' '+unit],['فواتير العلف',fmt(h.feedT||0,2)+' طن'],['علف/طائر',(dlv||alive)?fmt(fb/(dlv||alive),3)+' '+unit:'—'],['كجم/طائر (فواتير)',(dlv||alive)&&h.feedT?fmt(h.feedT*1000/(dlv||alive),3):'—'],['متوسط النفوق اليومي',(h.days||rows.length)&&rec?fmt(mort/rec*100/(h.days||rows.length),3)+'%':'—']]
     .map(([k,v])=>`<div class="note">${k}<b style="display:block;font-size:17px;color:var(--ink)">${v}</b></div>`).join('');
@@ -984,6 +1006,45 @@ function setView(v){VIEW={};if(v){const [id,c]=v.split(':');VIEW[id]=+c;cur=id;i
   const h=v?vH(cur):null;['#d','#d2','#mD'].forEach(q=>{if($(q))$(q).value=h?h.end:today()});
   dcCyc=null;chk=chkFor(chkFarm);chkDirty=false;renderCycBar();all();renderMeds();renderNotes();renderDocs();try{renderChk()}catch(e){}renderShedForm();renderFeedForm()}
 $('#gvC').addEventListener('change',e=>setView(e.target.value));$('#gvBack').addEventListener('click',()=>setView(''));
+
+/* ---------- loading vouchers (birds loaded on trailers) ---------- */
+let lEdit=null;$('#lD').value=today();
+const ldList=(id,c)=>{c=c||vc(id);return invoices.filter(x=>x.kind==='tr'&&x.farm===id&&+x.cycle===c).sort((a,b)=>(+a.shed-+b.shed)||a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}))};
+const ldTotal=(id,c)=>ldList(id,c).reduce((a,x)=>a+num(x.n),0);
+function lReset(){lEdit=null;['#lNo','#lN','#lCg','#lP','#lNt'].forEach(q=>$(q).value='');$('#lSave').textContent='حفظ الإيصال';$('#lCancel').classList.add('hide')}
+function renderLoad(){if(!$('#lS'))return;const sl=shedList(cur),sv=$('#lS').value;$('#lS').innerHTML=sl.map((_,k)=>`<option value="${k+1}">حظيرة ${k+1}</option>`).join('');if(sv&&+sv<=sl.length)$('#lS').value=sv;
+  const c=vc(cur),L=ldList(cur,c),h=vH(cur),R=shedRows(cur,h?h.end:today()),tot=L.reduce((a,x)=>a+num(x.n),0);
+  $('#lTitle').textContent='المحصلة النهائية لكل حظيرة — '+nm(cur)+' (الدورة '+c+')';
+  const per=sl.map((x,k)=>{const M=L.filter(v=>+v.shed===k+1);return{no:k+1,cnt:M.length,n:M.reduce((a,v)=>a+num(v.n),0),cg:M.reduce((a,v)=>a+num(v.cages),0),bal:R[k]?.balance??null,first:M.map(v=>v.date).sort()[0],last:M.map(v=>v.date).sort().pop()}});
+  $('#lSum').innerHTML=`<thead><tr><th>الحظيرة</th><th>عدد الإيصالات</th><th>الأقفاص</th><th>الرصيد في البرنامج</th><th>المحمّل (المحصلة النهائية)</th><th>الفرق</th></tr></thead><tbody>`+
+    per.map(x=>`<tr${x.cnt?'':' style="opacity:.55"'}><td class="c">${x.no}</td><td class="c">${x.cnt||'—'}</td><td class="c">${x.cg?fmt(x.cg):'—'}</td><td class="c">${x.bal!=null?fmt(x.bal):'—'}</td><td class="c"><b style="font-size:16px">${x.n?fmt(x.n):'—'}</b></td><td class="c">${x.n&&x.bal!=null?fmt(x.bal-x.n):'—'}</td></tr>`).join('')+
+    `<tr style="font-weight:700"><td class="c">المجموع</td><td class="c">${L.length}</td><td class="c">${fmt(per.reduce((a,x)=>a+x.cg,0))}</td><td class="c">${fmt(per.reduce((a,x)=>a+(x.bal||0),0))}</td><td class="c" style="font-size:16px">${fmt(tot)}</td><td class="c">${fmt(per.filter(x=>x.n&&x.bal!=null).reduce((a,x)=>a+x.bal-x.n,0))}</td></tr></tbody>`;
+  let run=0;$('#lTable').innerHTML=`<thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>الحظيرة</th><th>العدد</th><th>الأقفاص</th><th>السيارة</th><th>ملاحظة</th><th>إجمالي الحظيرة</th><th></th></tr></thead><tbody>`+
+    (L.length?L.map((x,i)=>{if(i===0||+L[i-1].shed!==+x.shed)run=0;run+=num(x.n);const end=i===L.length-1||+L[i+1].shed!==+x.shed;
+      return `<tr${end?' style="border-bottom:2.5px solid var(--green)"':''}><td class="c">${esc(x.no||'')}</td><td class="c" style="white-space:nowrap">${dshort(x.date)}</td><td class="c">${x.shed}</td><td class="c"><b>${fmt(num(x.n))}</b></td><td class="c">${x.cages?fmt(x.cages):''}</td><td class="c">${esc(x.plate||'')}</td><td>${esc(x.note||'')}</td><td class="c">${end?`<b style="color:var(--green);font-size:16px">${fmt(run)}</b>`:`<span class="note">${fmt(run)}</span>`}</td><td style="white-space:nowrap"><button class="ghost" type="button" data-ledit="${esc(x.id)}" style="min-height:34px;padding:0 8px">تعديل</button> <button class="ghost" type="button" data-ldel="${esc(x.id)}" style="min-height:34px;padding:0 8px">حذف</button></td></tr>`}).join('')+
+      `<tr style="font-weight:700"><td class="c" colspan="3">المجموع الكلي</td><td class="c">${fmt(tot)}</td><td class="c">${fmt(L.reduce((a,x)=>a+num(x.cages),0))}</td><td colspan="2"></td><td class="c">${fmt(tot)}</td><td></td></tr>`:'<tr><td colspan="9" class="empty">ما فيه إيصالات تحميل في هذه الدورة</td></tr>')+'</tbody>'}
+$('#lCancel').addEventListener('click',()=>{lReset();$('#lMsg').textContent=''});
+$('#lTable').addEventListener('click',async e=>{const ed=e.target.closest('[data-ledit]'),dl=e.target.closest('[data-ldel]'),m=$('#lMsg');
+  if(ed){const x=invoices.find(i=>i.id===ed.dataset.ledit);if(!x)return;lEdit=x.id;$('#lNo').value=x.no||'';$('#lD').value=x.date;$('#lS').value=x.shed;$('#lN').value=x.n||'';$('#lCg').value=x.cages||'';$('#lP').value=x.plate||'';$('#lNt').value=x.note||'';$('#lSave').textContent='حفظ التعديل';$('#lCancel').classList.remove('hide');scrollTo({top:0,behavior:'smooth'})}
+  if(dl){if(!confirm('حذف هذا الإيصال؟'))return;try{await deleteDoc(doc(db,'invoices',dl.dataset.ldel));if(lEdit===dl.dataset.ldel)lReset();m.className='msg ok';m.textContent='تم الحذف.'}catch(x){m.className='msg bad';m.textContent='تعذّر الحذف: '+x.message}}});
+$('#lF').addEventListener('submit',async e=>{e.preventDefault();const m=$('#lMsg'),date=$('#lD').value,n=Math.round(num($('#lN').value)),no=$('#lNo').value.trim();
+  if(!date||!n){m.className='msg bad';m.textContent='اكتب التاريخ وعدد الدجاج.';return}
+  const old=lEdit?invoices.find(i=>i.id===lEdit):null;if(!old&&no&&ldList(cur).some(x=>String(x.no)===no)){m.className='msg bad';m.textContent='رقم الإيصال '+no+' مسجّل من قبل.';return}
+  const id=lEdit||('tr_'+cur+'_'+(no||Date.now())),c=old?+old.cycle:vc(cur);m.className='msg';m.textContent='جارٍ الحفظ…';
+  try{await setDoc(doc(db,'invoices',id),{kind:'tr',farm:cur,cycle:c,no,date,shed:+$('#lS').value,n,cages:Math.round(num($('#lCg').value))||'',plate:$('#lP').value.trim(),note:$('#lNt').value.trim(),by:auth.currentUser.email,at:old?.at||new Date().toISOString()});
+    m.className='msg ok';m.textContent=`تم حفظ الإيصال ${no} — حظيرة ${$('#lS').value}: ${fmt(n)} طائر.`;lReset();$('#lNo').focus()}
+  catch(x){m.className='msg bad';m.textContent=x.code==='permission-denied'?'لا توجد صلاحية للحفظ.':'تعذّر الحفظ: '+x.message}});
+$('#lX').addEventListener('click',()=>{const ids=admin?IDS:[cur],td=(v,b)=>`<td style="border:1px solid #000;text-align:center;${b?'font-weight:bold;background:#dfe9e2':''}">${esc(v)}</td>`;
+  const html='<html><head><meta charset="utf-8"></head><body dir="rtl">'+ids.filter(id=>ldList(id).length||id===cur).map(id=>{const L=ldList(id),sl=shedList(id);
+    return `<h3>إيصالات التحميل — ${esc(nm(id))} (الدورة ${vc(id)})</h3><table style="border-collapse:collapse;font-family:Arial"><tr>${['رقم الإيصال','التاريخ','الحظيرة','العدد','الأقفاص','السيارة','ملاحظة'].map(h=>td(h,1)).join('')}</tr>`+
+      L.map(x=>'<tr>'+[x.no||'',x.date.slice(8,10)+'/'+x.date.slice(5,7)+'/'+x.date.slice(0,4),x.shed,num(x.n),x.cages||'',x.plate||'',x.note||''].map(v=>td(v)).join('')+'</tr>').join('')+
+      `<tr>${td('المجموع',1)}${td('',1)}${td('',1)}${td(L.reduce((a,x)=>a+num(x.n),0),1)}${td(L.reduce((a,x)=>a+num(x.cages),0),1)}${td('',1)}${td('',1)}</tr></table>`+
+      `<h4>المحصلة النهائية لكل حظيرة</h4><table style="border-collapse:collapse;font-family:Arial"><tr>${['الحظيرة','عدد الإيصالات','المحمّل'].map(h=>td(h,1)).join('')}</tr>`+sl.map((_,k)=>{const M=L.filter(v=>+v.shed===k+1);return '<tr>'+[k+1,M.length,M.reduce((a,v)=>a+num(v.n),0)].map(v=>td(v)).join('')+'</tr>'}).join('')+'</table><br>'}).join('')+'</body></html>';
+  save(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}),`التحميل-${today()}.xls`);$('#lMsg').className='msg ok';$('#lMsg').textContent='تم تنزيل الملف.'});
+/* إيصالات قديد 11/12 (تُضاف مرة واحدة من حساب المدير) */
+const SEED_Q=[[1001,1,7680,24,'4887'],[1002,1,7680,24,'3384'],[1003,1,5440,17,'3929'],[1004,2,2240,7,'3928'],[1005,2,7680,24,'4280'],[1006,2,7680,24,'4809'],[1007,2,3520,11,'4374'],[1008,3,4160,13,'4374'],[1009,3,7680,24,'4384'],[1010,3,7640,24,'6181'],[1011,3,2240,7,'4427'],[1012,4,5440,17,'4427'],[1013,4,7680,24,'3098']];
+async function seedLoads(){if(!owner)return;try{const f=await getDocFromServer(doc(db,'invoices','tr_f3_1001'));if(f.exists())return;
+  for(const [no,shed,n,cages,plate] of SEED_Q)await setDoc(doc(db,'invoices','tr_f3_'+no),{kind:'tr',farm:'f3',cycle:cyc('f3'),no:String(no),date:'2026-12-11',shed,n,cages,plate,note:'',by:auth.currentUser.email,at:new Date().toISOString()});console.log('seedLoads done')}catch(e){console.warn('seedLoads',e)}}
 
 /* ---------- orders & notes ---------- */
 $('#nD').value=today();let nFilter='open';
