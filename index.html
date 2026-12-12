@@ -1042,9 +1042,10 @@ $('#lX').addEventListener('click',()=>{const ids=admin?IDS:[cur],td=(v,b)=>`<td 
       `<h4>المحصلة النهائية لكل حظيرة</h4><table style="border-collapse:collapse;font-family:Arial"><tr>${['الحظيرة','عدد الإيصالات','المحمّل'].map(h=>td(h,1)).join('')}</tr>`+sl.map((_,k)=>{const M=L.filter(v=>+v.shed===k+1);return '<tr>'+[k+1,M.length,M.reduce((a,v)=>a+num(v.n),0)].map(v=>td(v)).join('')+'</tr>'}).join('')+'</table><br>'}).join('')+'</body></html>';
   save(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}),`التحميل-${today()}.xls`);$('#lMsg').className='msg ok';$('#lMsg').textContent='تم تنزيل الملف.'});
 /* إيصالات قديد 11/12 (تُضاف مرة واحدة من حساب المدير) */
-const SEED_Q=[[1001,1,7680,24,'4887'],[1002,1,7680,24,'3384'],[1003,1,5440,17,'3929'],[1004,2,2240,7,'3928'],[1005,2,7680,24,'4280'],[1006,2,7680,24,'4809'],[1007,2,3520,11,'4374'],[1008,3,4160,13,'4374'],[1009,3,7680,24,'4384'],[1010,3,7640,24,'6181'],[1011,3,2240,7,'4427'],[1012,4,5440,17,'4427'],[1013,4,7680,24,'3098']];
-async function seedLoads(){if(!owner)return;try{const f=await getDocFromServer(doc(db,'invoices','tr_f3_1001'));if(f.exists())return;
-  for(const [no,shed,n,cages,plate] of SEED_Q)await setDoc(doc(db,'invoices','tr_f3_'+no),{kind:'tr',farm:'f3',cycle:cyc('f3'),no:String(no),date:'2026-12-11',shed,n,cages,plate,note:'',by:auth.currentUser.email,at:new Date().toISOString()});console.log('seedLoads done')}catch(e){console.warn('seedLoads',e)}}
+const SEED_Q=[[1001,1,7680,24,'4887'],[1002,1,7680,24,'3384'],[1003,1,5440,17,'3929'],[1004,2,2240,7,'3928'],[1005,2,7680,24,'4280'],[1006,2,7680,24,'4809'],[1007,2,3520,11,'4374'],[1008,3,4160,13,'4374'],[1009,3,7680,24,'4384'],[1010,3,7640,24,'6181'],[1011,3,2240,7,'4427'],[1012,4,5440,17,'4427'],[1013,4,7680,24,'3098'],
+  [1014,4,7680,24,'4810'],[1015,5,7680,24,''],[1016,5,7680,24,'4281'],[1017,5,4480,14,'6186'],[1018,6,3200,10,'6186'],[1019,6,7680,24,'4267'],[1020,6,7640,24,''],[1161,6,5440,17,''],[1162,7,2240,7,''],[1163,7,7680,24,''],[1164,7,7680,24,''],[1165,7,7680,24,'4287']];
+async function seedLoads(){if(!owner)return;try{
+  for(const [no,shed,n,cages,plate] of SEED_Q){if(invoices.some(x=>x.id==='tr_f3_'+no))continue;const f=await getDocFromServer(doc(db,'invoices','tr_f3_'+no));if(f.exists())continue;await setDoc(doc(db,'invoices','tr_f3_'+no),{kind:'tr',farm:'f3',cycle:cyc('f3'),no:String(no),date:'2026-12-11',shed,n,cages,plate,note:'',by:auth.currentUser.email,at:new Date().toISOString()})}console.log('seedLoads done')}catch(e){console.warn('seedLoads',e)}}
 
 /* ---------- orders & notes ---------- */
 $('#nD').value=today();let nFilter='open';
