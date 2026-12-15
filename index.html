@@ -885,10 +885,13 @@ $('#invXAll').addEventListener('click',async()=>{const m=$('#iMsg');for(const [k
 const AGES=[7,14,21,25,26,27,28,29],SAMPLE=240;
 const wCfg=a=>a===7?{per:10,cells:28}:{per:5,cells:28};
 let wAge=7;
+/* دورة الأوزان: المختارة، وإلا الحالية لو بدأت أو فيها أوزان، وإلا آخر دورة فيها أوزان */
+function wCyc(id){if(VIEW[id])return +VIEW[id];const c=cyc(id),W=invoices.filter(x=>x.kind==='w'&&x.farm===id).map(x=>+x.cycle||BASE_CYC[id]);
+  if(W.includes(c)||!W.length)return c;try{if(curStarted(id))return c}catch(e){}const p=W.filter(x=>x<c);return p.length?Math.max(...p):c}
 const wInC=(x,id,a,c)=>x.kind==='w'&&x.farm===id&&x.age===a&&(+x.cycle||BASE_CYC[id])===c;
-const wShedDoc=(id,a,sh,c)=>{c=c||vc(id);return invoices.find(x=>wInC(x,id,a,c)&&+x.shed===sh)};
-const wShedDocs=(id,a,c)=>{c=c||vc(id);return invoices.filter(x=>wInC(x,id,a,c)&&+x.shed>0).sort((p,q)=>p.shed-q.shed)};
-const wDoc=(id,a,c)=>{c=c||vc(id);return invoices.find(x=>wInC(x,id,a,c)&&!(+x.shed>0))};
+const wShedDoc=(id,a,sh,c)=>{c=c||wCyc(id);return invoices.find(x=>wInC(x,id,a,c)&&+x.shed===sh)};
+const wShedDocs=(id,a,c)=>{c=c||wCyc(id);return invoices.filter(x=>wInC(x,id,a,c)&&+x.shed>0).sort((p,q)=>p.shed-q.shed)};
+const wDoc=(id,a,c)=>{c=c||wCyc(id);return invoices.find(x=>wInC(x,id,a,c)&&!(+x.shed>0))};
 const wStats=d=>{if(!d)return null;const c=(d.cells||[]).map(num),sum=c.reduce((a,b)=>a+b,0),filled=(d.cells||[]).filter(v=>v!==''&&v!=null).length,cf=wCfg(d.age),per=+d.per||cf.per,n=+d.n||(d.cells||[]).length||cf.cells;
   const birds=filled*per,avg=birds?sum/birds:0,g=d.unit==='kg'?avg*1000:avg;return{sum,filled,cells:n,per,birds,avg,g,unit:d.unit||'g'}};
 const wFarm=(id,a,c)=>{const L=wShedDocs(id,a,c).map(wStats).filter(s=>s&&s.sum);
@@ -904,7 +907,7 @@ function renderWeights(){if(!$('#wGrid'))return;
   $('#wShedN').textContent=`(${D.filter(Boolean).length} من ${SL.length} حظيرة محفوظة في عمر ${wAge})${leg&&!any?' — فيه وزن قديم محفوظ للمزرعة كلها':''}`;
   drawGrid(vals);recalcW();renderWTable()}
 function drawGrid(vals){const n=Math.max(1,Math.min(200,Math.round(num($('#wN').value)||28))),per=Math.round(num($('#wP').value))||10,S=shedList(cur).length;
-  $('#wHint').textContent=`عمر ${wAge}: كل حظيرة ${n} خانة، كل خانة وزن ${per} دجاجات = ${n*per} دجاجة. متوسط الحظيرة = مجموع عمودها ÷ عدد الدجاج الموزون.`;
+  $('#wHint').textContent=`${nm(cur)} — الدورة ${wCyc(cur)}${wCyc(cur)!==cyc(cur)?' (دورة سابقة)':''} · عمر ${wAge}: كل حظيرة ${n} خانة، كل خانة وزن ${per} دجاجات = ${n*per} دجاجة. متوسط الحظيرة = مجموع عمودها ÷ عدد الدجاج الموزون.`;
   const inp=(s,k)=>`<td style="padding:0"><input type="text" inputmode="decimal" data-s="${s}" data-k="${k}" value="${vals[s]?.[k]??''}" style="width:100%;min-width:52px;min-height:36px;padding:2px;text-align:center"></td>`;
   $('#wGrid').innerHTML=`<table class="sheds wtab" style="font-size:13px;min-width:${60+S*58}px"><thead><tr><th style="width:40px">م</th>${[...Array(S)].map((_,s)=>`<th>${s+1}</th>`).join('')}</tr></thead><tbody>`+
     [...Array(n)].map((_,k)=>`<tr><td class="c" style="color:var(--muted)">${k+1}</td>${[...Array(S)].map((_,s)=>inp(s,k)).join('')}</tr>`).join('')+
@@ -934,7 +937,7 @@ $('#wF').addEventListener('submit',async e=>{e.preventDefault();const m=$('#wMsg
   m.className='msg';m.textContent='جارٍ الحفظ…';const u=$('#wU').value,per=Math.round(num($('#wP').value))||wCfg(wAge).per,date=$('#wD').value||today();let saved=0;
   try{for(const [s,cells] of W.entries()){const sh=s+1,id='w_'+cur+'_c'+vc(cur)+'_'+wAge+'_s'+sh,old=wShedDoc(cur,wAge,sh);
       if(!cells.some(v=>v!=='')){if(old)await deleteDoc(doc(db,'invoices',old.id));continue}
-      const rec={kind:'w',cycle:vc(cur),farm:cur,age:wAge,shed:sh,date,unit:u,n:cells.length,per,cells,by:auth.currentUser.email,at:new Date().toISOString()};
+      const rec={kind:'w',cycle:wCyc(cur),farm:cur,age:wAge,shed:sh,date,unit:u,n:cells.length,per,cells,by:auth.currentUser.email,at:new Date().toISOString()};
       if(old&&JSON.stringify(old.cells)===JSON.stringify(cells)&&old.unit===u&&+old.per===per&&old.date===date)continue;
       await setDoc(doc(db,'invoices',id),rec);saved++}
     document.activeElement?.blur();renderWeights();const F=wFarm(cur,wAge);m.className='msg ok';m.textContent=`تم حفظ أوزان عمر ${wAge} لـ${nm(cur)}${saved?` (${saved} حظيرة)`:''}. متوسط المزرعة: ${F&&F.sum?fmtW(F.avg,F.unit):'—'}.`}
@@ -942,7 +945,7 @@ $('#wF').addEventListener('submit',async e=>{e.preventDefault();const m=$('#wMsg
 function renderWTable(){const ids=admin?IDS:[cur];
   $('#wTable').innerHTML=`<thead><tr><th>المزرعة</th>${AGES.map(a=>`<th>عمر ${a}</th>`).join('')}</tr></thead><tbody>`+
    ids.map(id=>`<tr><td><b>${esc(nm(id))}</b></td>${AGES.map(a=>{const s=wFarm(id,a);return `<td>${s&&s.sum?fmtW(s.avg,s.unit)+(s.sheds?`<div class="note" style="font-size:11px">${s.sheds}/${shedList(id).length} حظيرة</div>`:''):'—'}</td>`}).join('')}</tr>`).join('')+'</tbody>';
-  $('#wShTitle').textContent='متوسط كل حظيرة — '+nm(cur);
+  $('#wShTitle').textContent='متوسط كل حظيرة — '+nm(cur)+' (الدورة '+wCyc(cur)+')';
   $('#wShTable').innerHTML=`<thead><tr><th>الحظيرة</th>${AGES.map(a=>`<th>عمر ${a}</th>`).join('')}</tr></thead><tbody>`+shedList(cur).map((_,k)=>`<tr><td><b>${k+1}</b></td>${AGES.map(a=>{const s=wStats(wShedDoc(cur,a,k+1));return`<td>${s&&s.sum?fmtW(s.avg,s.unit):'—'}</td>`}).join('')}</tr>`).join('')+`<tr style="font-weight:700;background:var(--bg)"><td>المزرعة</td>${AGES.map(a=>{const s=wFarm(cur,a);return`<td>${s&&s.sum?fmtW(s.avg,s.unit):'—'}</td>`}).join('')}</tr></tbody>`}
 async function wExport(ids){const m=$('#wMsg');m.className='msg';m.textContent='جارٍ تجهيز الملف…';
   const r1=v=>v==null||v===''?'':Math.round(v*10)/10;
