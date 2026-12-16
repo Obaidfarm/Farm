@@ -1274,15 +1274,15 @@ function renderSal(){$('#pick6').innerHTML=IDS.map(id=>`<button type="button" da
 /* ---------- salary notes ---------- */
 let snFarm='f1',snEdit=[],snDirty=false;
 const snKey=()=>'sn_'+snFarm+'_'+$('#snY').value+'-'+String($('#snMo').value).padStart(2,'0');
-function snLoad(){snEdit=structuredClone(sal[snKey()]?.rows||[]);if(!snEdit.length)snEdit=[{out:'',sal:'',outD:'',inn:'',inD:'',note:''}];snDirty=false;snRender()}
+function snLoad(){snEdit=structuredClone(sal[snKey()]?.rows||[]);if(!snEdit.length)snEdit=[{out:'',sal:'',outD:'',inn:'',inSal:'',inD:'',note:''}];snDirty=false;snRender()}
 function snRender(){if(!$('#snT'))return;
   $('#snPick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" class="${id===snFarm?'on':''}" style="--c:var(--${id})">${esc(nm(id))}</button>`).join('');
   $('#snTitle').textContent='ملاحظات الرواتب — '+nm(snFarm)+' — '+$('#snMo').value+'/'+$('#snY').value+(sal[snKey()]?'':' (غير محفوظة)');
   const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';const inp=(k,i,v,w,t)=>`<input class="sn-i" data-k="${k}" data-i="${i}" value="${esc(v)}" ${t?'inputmode="numeric"':''} style="width:${w}px;max-width:none">`;
   let T1=0,T2=0;
-  $('#snT').innerHTML=`<thead><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل (استلم مكانه)</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th><th></th></tr></thead><tbody>`+
-    snEdit.map((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;return`<tr><td class="c">${i+1}</td><td>${inp('out',i,r.out,150)}</td><td>${inp('sal',i,r.sal,70,1)}</td><td>${inp('outD',i,r.outD,50,1)}</td><td class="c"><b class="sn-a" data-i="${i}">${a===''?'':fmt(a)}</b></td><td>${inp('inn',i,r.inn,150)}</td><td>${inp('inD',i,r.inD,50,1)}</td><td class="c"><b class="sn-b" data-i="${i}">${b===''?'':fmt(b)}</b></td><td>${inp('note',i,r.note,160)}</td><td><button class="ghost sn-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`}).join('')+
-    `<tr style="font-weight:700;background:var(--bg)"><td colspan="4">الإجمالي</td><td class="c sn-t1">${fmt(T1)}</td><td colspan="2"></td><td class="c sn-t2">${fmt(T2)}</td><td colspan="2"></td></tr></tbody>`}
+  $('#snT').innerHTML=`<thead><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل (استلم مكانه)</th><th>راتبه</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th><th></th></tr></thead><tbody>`+
+    snEdit.map((r,i)=>{const a=due(r.sal,r.outD),b=due(r.inSal||r.sal,r.inD);T1+=+a||0;T2+=+b||0;return`<tr><td class="c">${i+1}</td><td>${inp('out',i,r.out,150)}</td><td>${inp('sal',i,r.sal,70,1)}</td><td>${inp('outD',i,r.outD,50,1)}</td><td class="c"><b class="sn-a" data-i="${i}">${a===''?'':fmt(a)}</b></td><td>${inp('inn',i,r.inn,150)}</td><td>${inp('inSal',i,r.inSal??'',70,1).replace('<input','<input placeholder="'+esc(r.sal||'')+'"')}</td><td>${inp('inD',i,r.inD,50,1)}</td><td class="c"><b class="sn-b" data-i="${i}">${b===''?'':fmt(b)}</b></td><td>${inp('note',i,r.note,160)}</td><td><button class="ghost sn-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`}).join('')+
+    `<tr style="font-weight:700;background:var(--bg)"><td colspan="4">الإجمالي</td><td class="c sn-t1">${fmt(T1)}</td><td colspan="3"></td><td class="c sn-t2">${fmt(T2)}</td><td colspan="2"></td></tr></tbody>`}
 {const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   $('#snMo').innerHTML=MN.map((n,i)=>`<option value="${i+1}">${i+1} - ${n}</option>`).join('');const y0=+today().slice(0,4);
   $('#snY').innerHTML=[...Array(6)].map((_,i)=>y0-2+i).map(y=>`<option value="${y}">${y}</option>`).join('');$('#snMo').value=+today().slice(5,7);$('#snY').value=y0;
@@ -1290,17 +1290,17 @@ function snRender(){if(!$('#snT'))return;
 $('#snPick').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;snFarm=b.dataset.id;snLoad();ddLoad();icLoad()});
 $('#snT').addEventListener('input',e=>{const x=e.target.closest('.sn-i');if(!x)return;snEdit[+x.dataset.i][x.dataset.k]=x.value;snDirty=true;
   const due=(a,d)=>num(a)&&num(d)?Math.round(num(a)/30*num(d)):'';let T1=0,T2=0;
-  snEdit.forEach((r,i)=>{const a=due(r.sal,r.outD),b=due(r.sal,r.inD);T1+=+a||0;T2+=+b||0;const ea=$('#snT .sn-a[data-i="'+i+'"]'),eb=$('#snT .sn-b[data-i="'+i+'"]');if(ea)ea.textContent=a===''?'':fmt(a);if(eb)eb.textContent=b===''?'':fmt(b)});
+  snEdit.forEach((r,i)=>{const a=due(r.sal,r.outD),b=due(r.inSal||r.sal,r.inD);T1+=+a||0;T2+=+b||0;const ea=$('#snT .sn-a[data-i="'+i+'"]'),eb=$('#snT .sn-b[data-i="'+i+'"]');if(ea)ea.textContent=a===''?'':fmt(a);if(eb)eb.textContent=b===''?'':fmt(b)});
   $('#snT .sn-t1').textContent=fmt(T1);$('#snT .sn-t2').textContent=fmt(T2)});
 $('#snT').addEventListener('click',e=>{const b=e.target.closest('.sn-x');if(!b)return;snEdit.splice(+b.dataset.i,1);snDirty=true;snRender()});
-$('#snAdd').addEventListener('click',()=>{snEdit.push({out:'',sal:'',outD:'',inn:'',inD:'',note:''});snRender()});
+$('#snAdd').addEventListener('click',()=>{snEdit.push({out:'',sal:'',outD:'',inn:'',inSal:'',inD:'',note:''});snRender()});
 $('#snSave').addEventListener('click',async()=>{const m=$('#snMsg'),rows=snEdit.filter(r=>Object.values(r).some(v=>String(v).trim()));m.className='msg';m.textContent='جارٍ الحفظ…';
   try{await setDoc(doc(db,'salaries',snKey()),{farm:snFarm,kind:'notes',month:snKey().slice(-7),rows,by:auth.currentUser.email,at:new Date().toISOString()});snDirty=false;m.className='msg ok';m.textContent='تم حفظ ملاحظات الرواتب.'}
   catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+(x.code||x.message)}});
 $('#snPr').addEventListener('click',()=>{const due=(a,d)=>num(a)&&num(d)?fmt(Math.round(num(a)/30*num(d))):'';
   const html=`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ملاحظات الرواتب</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:13pt}td,th{border:1.2px solid #000;padding:6px;text-align:center}th{background:#ddd}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
-  <h2>ملاحظات الرواتب — ${esc(nm(snFarm))} — شهر ${$('#snMo').value}/${$('#snY').value}</h2><table><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th></tr>
-  ${snEdit.filter(r=>Object.values(r).some(v=>String(v).trim())).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.out)}</td><td>${esc(r.sal)}</td><td>${esc(r.outD)}</td><td>${due(r.sal,r.outD)}</td><td>${esc(r.inn)}</td><td>${esc(r.inD)}</td><td>${due(r.sal,r.inD)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
+  <h2>ملاحظات الرواتب — ${esc(nm(snFarm))} — شهر ${$('#snMo').value}/${$('#snY').value}</h2><table><tr><th>م</th><th>العامل اللي غادر</th><th>الراتب</th><th>أيامه</th><th>مستحقه</th><th>البديل</th><th>راتبه</th><th>أيامه</th><th>مستحقه</th><th>ملاحظة</th></tr>
+  ${snEdit.filter(r=>Object.values(r).some(v=>String(v).trim())).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.out)}</td><td>${esc(r.sal)}</td><td>${esc(r.outD)}</td><td>${due(r.sal,r.outD)}</td><td>${esc(r.inn)}</td><td>${esc(r.inSal||r.sal)}</td><td>${esc(r.inD)}</td><td>${due(r.inSal||r.sal,r.inD)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table><script>setTimeout(function(){try{print()}catch(e){}},400)<\/script></body></html>`;
   const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),w=window.open(u,'_blank');if(!w)location.href=u});
 /* ---------- monthly deductions ---------- */
 let ddEdit=[],ddDirty=false;const ddKey=()=>'ded_'+snKey().slice(3);
