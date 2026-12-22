@@ -383,7 +383,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
     <section class="view" id="v-settings">
       <div class="card" style="max-width:760px;margin-bottom:14px"><h2 style="margin:0 0 10px">الحسابات</h2><div class="scroll"><table class="sheds accT" id="accTbl" style="font-size:14px"></table></div>
         <p class="note" style="margin:8px 0 0">لإضافة كلمة مرور أو تغييرها: Firebase ← Authentication ← Users.</p></div>
-      <form class="card form" id="sf" style="max-width:760px"></form>
+      <form class="card form" id="sf" novalidate style="max-width:760px"></form>
       <p class="note">تواريخ استلام العنابر معبّأة من أوراقكم (من العمر يوم 18/11)، وعليها يتحسب العمر (old). في خانة «الرصيد قبل بداية التسجيل» اكتب رصيد كل عنبر (balance) من آخر ورقة مكتوبة باليد، واختر «بداية التسجيل في البرنامج» اليوم اللي بعدها. من بعدها يتحسب الرصيد لحاله: الرصيد − النفوق اليومي. عند بدء دورة جديدة غيّر التواريخ والأرصدة.</p>
     </section>
   </div>
@@ -1452,9 +1452,9 @@ function renderSettings(){renderAccounts();if(!admin)return;
     <div class="scroll"><table class="sheds"><thead><tr><th>عنبر</th><th>تاريخ الاستلام</th><th>الرصيد قبل بداية التسجيل</th><th>علف متبقي قبل البداية</th></tr></thead><tbody>
     ${sl.map((s,k)=>`<tr><td class="c"><b>${k+1}</b></td><td><input type="date" class="s-d" value="${esc(s.start||'')}" style="max-width:none;width:150px"></td><td><input type="number" min="0" class="s-b" value="${s.birds||''}" style="max-width:none;width:110px"></td><td><input type="number" min="0" step="0.5" class="s-f" value="${s.feed0||''}" style="max-width:none;width:90px"></td></tr>`).join('')}
     </tbody></table></div><div class="note">مجموع الأرصدة: <b class="s-sum">${fmt(sl.reduce((a,x)=>a+x.birds,0))}</b></div></fieldset>`}).join('')+
-  `<button class="btn" type="submit">حفظ الإعدادات</button><div class="msg" id="smsg"></div>`}
+  `<button class="btn" type="submit">حفظ الإعدادات</button><div class="msg" id="smsg"></div><div class="note" style="text-align:center;opacity:.6">نسخة 22/12 — 2</div>`}
 function readSettings(){const out={};$('#sf').querySelectorAll('fieldset').forEach(fs=>{const id=fs.dataset.id;
-  const sheds=[...fs.querySelectorAll('tbody tr')].map(tr=>({birds:Math.max(0,Math.round(num(tr.querySelector('.s-b').value))),feed0:Math.max(0,r2(tr.querySelector('.s-f').value)),start:tr.querySelector('.s-d').value||''}));
+  const sheds=[...fs.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('.s-b')).map(tr=>({birds:Math.max(0,Math.round(num(tr.querySelector('.s-b').value))),feed0:Math.max(0,r2(tr.querySelector('.s-f').value)),start:tr.querySelector('.s-d').value||''}));
   const st=sheds.map(x=>x.start).filter(Boolean).sort()[0]||farms[id].start||'';
   out[id]={cycle:cyc(id),cycleStart:cycStart(id),history:farms[id].history||[],name:fs.querySelector('.s-name').value.trim()||DEF[id].name,birds:Math.max(0,Math.round(num(fs.querySelector('.s-rec').value))),start:st,openDate:fs.querySelector('.s-open').value||'',unit:fs.querySelector('.s-unit').value.trim()||'كيس',bagKg:num(fs.querySelector('.s-bag')?.value)||50,shedCount:Math.max(1,Math.min(50,Math.round(num(fs.querySelector('.s-count').value)||10))),sheds}});return out}
 function cycleSummary(id){const s=stats(id),c=cyc(id),inv=invList(id,c),T=[0,0,0];inv.forEach(x=>{T[0]+=num(x.t1);T[1]+=num(x.t2);T[2]+=num(x.t3)});
@@ -1480,8 +1480,11 @@ $('#sf').addEventListener('click',async e=>{const fs=e.target.closest('fieldset'
 $('#sf').addEventListener('change',e=>{if(!e.target.classList.contains('s-count'))return;const tmp=readSettings();IDS.forEach(i=>farms[i]={...farms[i],...tmp[i]});renderSettings()});
 $('#sf').addEventListener('input',e=>{const fs=e.target.closest('fieldset');if(!fs||e.target.classList.contains('s-count'))return;
   fs.querySelector('.s-sum').textContent=fmt([...fs.querySelectorAll('.s-b')].reduce((a,x)=>a+num(x.value),0))});
-$('#sf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#smsg');if(!settingsOK){m.className='msg bad';m.textContent='الإعدادات ما تحمّلت من قاعدة البيانات بعد — حدّث الصفحة وانتظر قبل الحفظ.';return}const out=readSettings();
-  m.className='msg';m.textContent='جارٍ الحفظ…';try{await setDoc(doc(db,'settings','farms'),out);m.className='msg ok';m.textContent='تم الحفظ.'}catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ.'}});
+$('#sf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#smsg');const show=()=>{try{m.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){}};
+  if(!settingsOK){m.className='msg bad';m.textContent='الإعدادات ما تحمّلت من قاعدة البيانات بعد — حدّث الصفحة وانتظر قبل الحفظ.';show();return}
+  m.className='msg';m.textContent='جارٍ الحفظ…';show();
+  try{const out=readSettings();await setDoc(doc(db,'settings','farms'),out);IDS.forEach(i=>farms[i]={...farms[i],...out[i]});m.className='msg ok';m.textContent='✅ تم حفظ الإعدادات.';show()}
+  catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ: '+(x.code||x.message||x);show()}});
 
 function all(){renderCycBar();document.querySelectorAll('.s-bagnote').forEach(n=>{n.innerHTML=bagNote(n.dataset.id);const id=n.dataset.id,i=n.closest('fieldset')?.querySelector('.s-bag'),B=bagFirst(id);if(i&&B&&document.activeElement!==i&&(!farms[id].bagKg||+farms[id].bagKg===50)&&num(i.value)===50){i.value=B.kg.toFixed(2);i.style.outline='2px solid var(--green)'}});renderSum();try{if(!document.activeElement?.closest('#lF'))renderLoad()}catch(e){}renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();renderPick();renderLast();renderDash();if(!document.activeElement?.closest('#sf'))renderSettings()}
 </script>
