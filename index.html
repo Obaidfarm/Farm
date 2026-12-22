@@ -431,6 +431,7 @@ const col=id=>`var(--${id})`;
 const nm=id=>farms[id]?.name||DEF[id]?.name||id;
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const dayDiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/864e5);
+const fmtDate=s=>{const p=String(s).split('-');return p.length===3?`${+p[2]}/${+p[1]}/${p[0]}`:s};
 const dshort=s=>new Date(s+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short'});
 const farmOfHash=h=>{for(const id of IDS)if(FARM_H[id]===h)return id;return null};
 const toEn=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬,]/g,'').replace('٫','.').trim();
@@ -854,6 +855,37 @@ $('#invImp')?.addEventListener('click',async()=>{const m=$('#iMsg');m.className=
     m.className='msg ok';m.textContent=`تم إدخال ${n} فاتورة من ملفك (رابغ وقديد وخليص).`}catch(x){m.className='msg bad';m.textContent=x.code==='permission-denied'?'لا توجد صلاحية — حدّث قواعد Firestore.':'تعذّر: '+x.message}});
 const r2=x=>Math.round(num(x)*100)/100;let iEdit=null;const invCyc=()=>$('#invC').value&&$('#invC').value!=='cur'?+$('#invC').value:cyc(invFarm);
 function iReset(){iEdit=null;['#iNo','#i1','#i2','#i3'].forEach(s=>$(s).value='');$('#iSave').textContent='إضافة الفاتورة';$('#iCancel').classList.add('hide')}
+/* وزن الكيس الحقيقي = طن الفواتير × 1000 ÷ الأكياس الواردة للعنابر في نفس الدورة (الحالية لو فيها بيانات، وإلا آخر دورة منتهية) */
+/* وزن الكيس الحقيقي من أول فاتورة: طن الفاتورة × 1000 ÷ أكياسها الموزعة على العنابر في الإعدادات */
+function bagFirst(id){const sl=shedList(id),IL=invList(id,cyc(id)).filter(x=>x.date);if(!IL.length)return null;
+  const d0=IL[0].date,od=farms[id].openDate||'',F=IL.filter(x=>x.date===d0||(od&&x.date<od)),tons=F.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0);
+  let bags=sl.reduce((a,x)=>a+num(x.feed0),0),wrong=false;const bb=sl.reduce((a,x)=>a+num(x.birds),0);
+  if(!bags&&bb>0&&bb<5000){bags=bb;wrong=true}
+  return tons&&bags?{tons,bags,kg:tons*1000/bags,nos:F.map(x=>x.no).filter(Boolean).join('، '),d:d0,wrong}:null}
+const bagFirstNote=id=>{const B=bagFirst(id);if(!B)return'';return `<div class="note" style="background:#eef7ee;border:1px solid var(--green);padding:10px;border-radius:10px;margin-bottom:8px">⚖️ <b>وزن الكيس الحقيقي (أول فاتورة ${B.nos?'رقم '+B.nos:''} — ${fmtDate(B.d)})</b><br>${fmt(B.tons,3)} طن × 1000 ÷ ${fmt(B.bags)} كيس = <b style="color:var(--green);font-size:20px">${fmt(B.kg,2)} كجم</b>
+  <button type="button" class="ghost s-bagset" data-v="${B.kg.toFixed(2)}" style="min-height:32px;padding:0 10px;margin-inline-start:6px">اعتمد ${fmt(B.kg,2)}</button>${B.wrong?`<div style="color:var(--red);margin-top:6px">⚠️ الأكياس (${fmt(B.bags)}) مكتوبة في عمود <b>«الرصيد قبل بداية التسجيل»</b>، وهذا عمود عدد الدجاج. انقلها لعمود <b>«علف متبقي قبل البداية»</b>، واكتب في عمود الرصيد عدد الكتاكيت المستلمة لكل عنبر، وبعدين «حفظ الإعدادات».</div>`:''}</div>`};
+const bagNote=id=>{const FN=bagFirstNote(id);return FN+bagNote2(id)};
+const bagNote2=id=>{const D=bagDaily(id,cyc(id));
+  if(D.rows.length){const T=D.tot;return `<div class="note" style="background:var(--bg);padding:8px 10px;border-radius:10px"><b>⚖️ وزن الكيس الحقيقي يوميًا — الدورة ${cyc(id)}</b> (طن فاتورة اليوم × 1000 ÷ الأكياس الواردة للعنابر في نفس اليوم)
+    <div class="scroll" style="margin-top:6px"><table class="sheds" style="font-size:13px"><thead><tr><th>التاريخ</th><th>الفواتير</th><th>طن الفواتير</th><th>الأكياس الواردة</th><th>وزن الكيس</th></tr></thead><tbody>`+
+    D.rows.map(r=>`<tr><td class="c" style="white-space:nowrap">${fmtDate(r.d)}</td><td class="c">${r.nos||'—'}</td><td class="c">${r.tons?fmt(r.tons,2):'—'}</td><td class="c">${r.bags?fmt(r.bags):'—'}</td><td class="c"><b style="color:${r.kg&&Math.abs(r.kg-50)>2?'var(--red)':'var(--green)'}">${r.kg?fmt(r.kg,2)+' كجم':'—'}</b></td></tr>`).join('')+
+    `<tr style="font-weight:700;background:#fff"><td class="c">الإجمالي</td><td class="c">${T.n}</td><td class="c">${fmt(T.tons,2)}</td><td class="c">${fmt(T.bags)}</td><td class="c">${T.kg?fmt(T.kg,2)+' كجم':'—'}</td></tr></tbody></table></div>
+    ${T.kg?`<button type="button" class="ghost s-bagset" data-v="${T.kg.toFixed(2)}" style="min-height:32px;padding:0 10px;margin-top:6px">اعتمد ${fmt(T.kg,2)} كجم</button> <span>وبعدين «حفظ الإعدادات»</span>`:''}
+    <div style="margin-top:4px">لو يوم طلع فيه الوزن بعيد عن 50 (أحمر)، يعني الأكياس الواردة ما انكتبت كاملة في نفس يوم الفاتورة.</div></div>`}
+  const B=bagCalc(id);return B?`<div class="note" style="background:var(--bg);padding:8px 10px;border-radius:10px">⚖️ الدورة ${cyc(id)} ما فيها فواتير أو أكياس واردة لسا. آخر دورة (${B.c}): ${fmt(B.tons,2)} طن ÷ ${fmt(B.bags)} كيس = <b style="color:var(--green)">${fmt(B.kg,2)} كجم</b></div>`:`<div class="note">وزن الكيس الحقيقي يطلع هنا يوم بيوم لما تنكتب فواتير العلف والأكياس الواردة للعنابر.</div>`};
+/* لكل يوم في الدورة: طن الفواتير ÷ الأكياس الواردة للعنابر في نفس اليوم */
+function bagDaily(id,c){const h=c===cyc(id)?null:(farms[id]?.history||[]).find(x=>+x.cycle===c),inR=d=>h?(d>=h.start&&d<=(h.end||today())):inCycle(id,d);
+  const M={};const g=d=>M[d]||(M[d]={d,tons:0,bags:0,nos:[]});
+  invList(id,c).forEach(x=>{const t=num(x.t1)+num(x.t2)+num(x.t3);if(!t||!x.date)return;const r=g(x.date);r.tons+=t;r.nos.push(x.no||'')});
+  entries.filter(e=>e.farm===id&&inR(e.date)).forEach(e=>{const b=(e.sheds||[]).reduce((a,x)=>a+num(x?.r),0);if(b)g(e.date).bags+=b});
+  const rows=Object.values(M).sort((a,b)=>a.d.localeCompare(b.d)).map(r=>({...r,nos:r.nos.filter(Boolean).join('، '),kg:r.tons&&r.bags?r.tons*1000/r.bags:null}));
+  const tons=rows.reduce((a,r)=>a+r.tons,0),bags=rows.reduce((a,r)=>a+r.bags,0);
+  return{rows,tot:{tons,bags,n:invList(id,c).length,kg:tons&&bags?tons*1000/bags:null}}}
+function bagCalc(id){const H=(farms[id]?.history||[]).slice().sort((a,b)=>b.cycle-a.cycle),C=[{c:cyc(id),h:null},...H.map(h=>({c:+h.cycle,h}))];
+  for(const {c,h} of C){const IL=invList(id,c),tons=IL.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0);if(!tons)continue;
+    const E=entries.filter(e=>e.farm===id&&(h?(e.date>=h.start&&e.date<=(h.end||today())):inCycle(id,e.date)));
+    const bags=E.reduce((a,e)=>a+(e.sheds||[]).reduce((t,x)=>t+num(x?.r),0),0);if(bags>0)return{c,tons,bags,kg:tons*1000/bags,n:IL.length}}
+  return null}
 function invList(id,c){c=c||cyc(id);return invoices.filter(x=>x.farm===id&&!x.kind&&(+x.cycle||BASE_CYC[id])===c).sort((a,b)=>a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no)))}
 function renderInv(){
   $('#invPick').innerHTML=IDS.map(id=>`<button type="button" data-id="${id}" style="--c:${col(id)}" class="${id===invFarm?'on':''}">${esc(nm(id))}</button>`).join('');
@@ -1129,13 +1161,18 @@ function cycSum(id,c){c=c||sumDefault(id);const h=c===cyc(id)?null:(farms[id].hi
   const IL=invList(id,c),tons=IL.reduce((a,x)=>a+num(x.t1)+num(x.t2)+num(x.t3),0),kg=tons*1000;
   const D=ldDoc(id,c),lw=lastW(id,c),avgW=num(D?.avgW)||(lw?lw.kg:0),wSrc=num(D?.avgW)?'مُدخل يدويًا':lw?`من أوزان عمر ${lw.a}`:'';
   const base=ld||alive,liveKg=base*avgW,fcr=liveKg?kg/liveKg:null;
-  return{id,c,h,date,S,rec,alive,mort:rec-alive,ld,nL:L.length,tons,kg,nInv:IL.length,avgW,wSrc,liveKg,fcr,base,done:!!h}}
+  /* بداية الدورة ونهايتها الفعلية = تاريخ آخر إيصال تحميل */
+  const LD=L.map(x=>x.date).filter(Boolean).sort(),ld1=LD[0]||'',ldN=LD[LD.length-1]||D?.endDate||'',st=h?h.start:(cycStart(id)||farmStart(id)||''),age=st&&ldN?dayDiff(ldN,st):null;
+  return{id,c,h,date,st,ld1,ldN,age,S,rec,alive,mort:rec-alive,ld,nL:L.length,tons,kg,nInv:IL.length,avgW,wSrc,liveKg,fcr,base,done:!!h}}
 function renderSum(){const B=$('#sumBox');if(!B||document.activeElement?.matches('#sumBox input'))return;const ids=admin?IDS:[cur];const pc=(a,b)=>b?fmt(a/b*100,2)+'%':'—';
   B.innerHTML=ids.map(id=>{const X=cycSum(id,sumSel[id]),df=X.ld?X.alive-X.ld:null;
     const chips=sumCycles(id).map(c=>`<button type="button" class="pvFb${c===X.c?' on':''}" data-sumf="${id}" data-sumc="${c}">دورة ${c}${c===cyc(id)?' (الحالية)':''}</button>`).join('');
     const row=(k,v,n='',hl)=>`<tr${hl?' style="background:var(--bg);font-weight:700"':''}><td>${k}</td><td class="c" style="font-size:16px"><b>${v}</b></td><td class="note">${n}</td></tr>`;
     return `<div class="card" style="margin-bottom:16px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chips}</div><h2 style="margin:0 0 4px">${esc(nm(id))} — الدورة ${X.c}${X.done?' (منتهية)':''}</h2><div class="note" style="margin-bottom:10px">حتى ${dshort(X.date)}</div>
       <div class="scroll"><table class="sheds" style="font-size:14px"><tbody>
+      ${row('بداية الدورة (الاستلام)',X.st?fmtDate(X.st):'—','')}
+      ${row('نهاية الدورة الفعلية (آخر تحميل)',X.ldN?fmtDate(X.ldN):'—',X.ldN?(X.ld1&&X.ld1!==X.ldN?`التحميل من ${fmtDate(X.ld1)} إلى ${fmtDate(X.ldN)} (${dayDiff(X.ldN,X.ld1)+1} أيام)`:'تاريخ آخر إيصال تحميل'):'ما فيه إيصالات تحميل',1)}
+      ${row('مدة الدورة',X.age!=null?X.age+' يوم':'—',X.age!=null?'من الاستلام لين آخر تحميل':'')}
       ${row('الدجاج المستلم',fmt(X.rec),'مجموع استلام الحظائر')}
       ${row('النفوق حسب الحركة اليومية',fmt(X.mort),pc(X.mort,X.rec)+' من المستلم')}
       ${row('الموجود حسب الحركة اليومية',fmt(X.alive),'المستلم − النفوق المسجّل',1)}
@@ -1411,6 +1448,7 @@ function renderSettings(){renderAccounts();if(!admin)return;
     <div class="two"><label>اسم المزرعة<input class="s-name" value="${esc(f.name)}" maxlength="40"></label><label>عدد العنابر<input type="number" min="1" max="50" class="s-count" value="${sl.length}"></label></div>
     <div class="two"><label>الطيور المستلمة (الإجمالي)<input type="number" min="0" class="s-rec" value="${+f.birds||''}"></label><label>بداية التسجيل في البرنامج<input type="date" class="s-open" value="${esc(f.openDate||'')}"></label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="max-width:240px">وحدة علف العنابر<input class="s-unit" value="${esc(f.unit||'كيس')}" maxlength="10"></label><label style="max-width:200px">وزن الكيس (كجم)<input class="s-bag" inputmode="decimal" value="${esc(f.bagKg||50)}"></label></div>
+    <div class="s-bagnote" data-id="${id}">${bagNote(id)}</div>
     <div class="scroll"><table class="sheds"><thead><tr><th>عنبر</th><th>تاريخ الاستلام</th><th>الرصيد قبل بداية التسجيل</th><th>علف متبقي قبل البداية</th></tr></thead><tbody>
     ${sl.map((s,k)=>`<tr><td class="c"><b>${k+1}</b></td><td><input type="date" class="s-d" value="${esc(s.start||'')}" style="max-width:none;width:150px"></td><td><input type="number" min="0" class="s-b" value="${s.birds||''}" style="max-width:none;width:110px"></td><td><input type="number" min="0" step="0.5" class="s-f" value="${s.feed0||''}" style="max-width:none;width:90px"></td></tr>`).join('')}
     </tbody></table></div><div class="note">مجموع الأرصدة: <b class="s-sum">${fmt(sl.reduce((a,x)=>a+x.birds,0))}</b></div></fieldset>`}).join('')+
@@ -1424,6 +1462,7 @@ function cycleSummary(id){const s=stats(id),c=cyc(id),inv=invList(id,c),T=[0,0,0
   return{cycle:c,start:st,end:last,days:st&&last>=st?dayDiff(last,st)+1:null,received:s.birds,mort:s.mort,alive:s.alive,pct:s.pct,feedT:Math.round((T[0]+T[1]+T[2])*100)/100,feedBags:Math.round(s.feed*100)/100,
     w:Object.fromEntries(AGES.map(a=>{const w=wFarm(id,a,c);return[a,w&&w.sum?Math.round(w.g*10)/10:null]}))}}
 $('#sf').addEventListener('click',async e=>{const fs=e.target.closest('fieldset');if(!fs)return;const id=fs.dataset.id,box=fs.querySelector('.nc');
+  {const bs=e.target.closest('.s-bagset');if(bs){const i=fs.querySelector('.s-bag');i.value=bs.dataset.v;i.style.outline='2px solid var(--green)';return}}
   if(e.target.closest('.nc-open')){box.classList.remove('hide');return}
   if(e.target.closest('.nc-x')){box.classList.add('hide');return}
   if(!e.target.closest('.nc-go'))return;
@@ -1444,7 +1483,7 @@ $('#sf').addEventListener('input',e=>{const fs=e.target.closest('fieldset');if(!
 $('#sf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#smsg');if(!settingsOK){m.className='msg bad';m.textContent='الإعدادات ما تحمّلت من قاعدة البيانات بعد — حدّث الصفحة وانتظر قبل الحفظ.';return}const out=readSettings();
   m.className='msg';m.textContent='جارٍ الحفظ…';try{await setDoc(doc(db,'settings','farms'),out);m.className='msg ok';m.textContent='تم الحفظ.'}catch(x){m.className='msg bad';m.textContent='تعذّر الحفظ.'}});
 
-function all(){renderCycBar();renderSum();try{if(!document.activeElement?.closest('#lF'))renderLoad()}catch(e){}renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();renderPick();renderLast();renderDash();if(!document.activeElement?.closest('#sf'))renderSettings()}
+function all(){renderCycBar();document.querySelectorAll('.s-bagnote').forEach(n=>{n.innerHTML=bagNote(n.dataset.id);const id=n.dataset.id,i=n.closest('fieldset')?.querySelector('.s-bag'),B=bagFirst(id);if(i&&B&&document.activeElement!==i&&(!farms[id].bagKg||+farms[id].bagKg===50)&&num(i.value)===50){i.value=B.kg.toFixed(2);i.style.outline='2px solid var(--green)'}});renderSum();try{if(!document.activeElement?.closest('#lF'))renderLoad()}catch(e){}renderInv();if(!document.activeElement?.closest('#wF'))renderWeights();renderPick();renderLast();renderDash();if(!document.activeElement?.closest('#sf'))renderSettings()}
 </script>
 </body>
 </html>
