@@ -468,7 +468,12 @@ const FEED_ANCHOR={date:'2026-11-22',f2:[67,68,68,72,72,70,70,66,67,68,65,72],f3
 function shedNet(id,k,upto,od){let t=0;for(const en of entries)if(en.farm===id&&en.date<=upto&&(!od||en.date>=od))t+=num(en.sheds?.[k]?.r)-num(en.sheds?.[k]?.f);return t}
 function shedRows(id,date){const F=cfgAt(id,date),H=F!==farms[id],sl=shedList(id,F),e=entryOf(id,date),OD=F.openDate||'',CE=H?(histFor(id,date).end||date):null;
   return sl.map((s,k)=>{const x=e?.sheds?.[k];
-    let cum=0,fin=0,fout=0;const od=OD||s.start;for(const en of entries)if(en.farm===id&&en.date<=date&&(!od||en.date>=od)){cum+=shedTotal(en.sheds?.[k]);fin+=num(en.sheds?.[k]?.r);fout+=num(en.sheds?.[k]?.f)}
+    let cum=0,fin=0,fout=0,pin=0,pout=0;const od=OD||s.start,CS=F.cycleStart||'';
+    for(const en of entries){if(en.farm!==id||en.date>date)continue;const z=en.sheds?.[k];
+      if(!od||en.date>=od){cum+=shedTotal(z);fin+=num(z?.r);fout+=num(z?.f)}
+      /* علف وصل بعد بداية الدورة وقبل بداية التسجيل (العلف يجي قبل الكتاكيت) */
+      else if(CS&&en.date>=CS){pin+=num(z?.r);pout+=num(z?.f)}}
+    if(!s.feed0){fin+=pin;fout+=pout}
     return{no:k+1,old:s.start&&date>=s.start?dayDiff(date,s.start)+1:null,n:x?.n??null,m:x?.m??null,i:x?.i??null,
       r:x?.r??null,f:x?.f??null,feedRem:(()=>{const A=FEED_ANCHOR[id]?.[k];if(!s.feed0&&A!=null&&(+F.cycle||BASE_CYC[id])===BASE_CYC[id])return Math.round((A+(fin-fout)-shedNet(id,k,FEED_ANCHOR.date,od))*100)/100;return s.feed0||fin||fout?Math.round((s.feed0+fin-fout)*100)/100:null})(),total:x?shedTotal(x):null,balance:s.birds&&(!OD||date>=OD)?s.birds-cum:null}})}
 
@@ -1382,7 +1387,7 @@ function ddRender(){if(!$('#ddT'))return;$('#dcTitleS').textContent='خصوما�
     ddEdit.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${inp('name',i,r.name,170)}</td><td>${inp('amount',i,r.amount,90,1)}</td><td>${inp('reason',i,r.reason,220)}</td><td><button class="ghost dd-x" data-i="${i}" type="button" style="min-height:34px;padding:0 8px">✕</button></td></tr>`).join('')+
     `<tr style="font-weight:700;background:var(--bg)"><td colspan="2">الإجمالي</td><td class="c dd-t">${fmt(ddEdit.reduce((a,r)=>a+num(r.amount),0))}</td><td colspan="2"></td></tr></tbody>`}
 $('#ddT').addEventListener('input',e=>{const x=e.target.closest('.dd-i');if(!x)return;ddEdit[+x.dataset.i][x.dataset.k]=x.value;ddDirty=true;$('#ddT .dd-t').textContent=fmt(ddEdit.reduce((a,r)=>a+num(r.amount),0))});
-$('#ddT').addEventListener('click',e=>{const b=e.target.closest('.dd-x');if(!b)return;ddEdit.splice(+b.dataset.i,1);ddDirty=true;ddRender()});
+$('#ddT').addEventListener('click',e=>{const b=e.target.closest('.dd-x');if(!b)return;ddEdit.splice(+b.dataset.i,1);ddDirty=true;ddRender();$('#ddSave').click()});/* الحذف ينحفظ على طول */
 $('#ddAdd').addEventListener('click',()=>{ddEdit.push(ddBlank());ddDirty=true;ddRender()});
 $('#ddSave').addEventListener('click',async()=>{const m=$('#ddMsg'),rows=ddEdit.filter(r=>String(r.name).trim()||num(r.amount));m.className='msg';m.textContent='جارٍ الحفظ…';
   try{await setDoc(doc(db,'salaries',ddKey()),{farm:snFarm,kind:'deductions',month:ddKey().slice(-7),rows,by:auth.currentUser.email,at:new Date().toISOString()});ddDirty=false;m.className='msg ok';m.textContent='تم حفظ الخصومات.'}
