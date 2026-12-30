@@ -87,6 +87,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
 .pvC{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 8px;font-size:17px;font-weight:700}.pvC small{font-weight:400;opacity:.75;font-size:14px}.pvC i{margin-inline-start:auto;font-style:normal}.pvC.on{background:var(--green);color:#fff;border-color:var(--green)}
 .pvBox{border:1.5px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:12px;margin:-8px 0 10px}
 #cycBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px auto 0;max-width:1100px;padding:8px 12px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-weight:700}#cycBar.hide{display:none}#cycBar select{flex:1;min-width:200px}#cycBar.past{background:#fff3d6;border-color:#e0a100;color:#6b4a00}#cycBar button{min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid #e0a100;background:#fff;font-weight:700}
+#lastTbl td.n{text-align:center}
 </style>
 </head>
 <body>
@@ -150,7 +151,7 @@ body.pm>*:not(#mPages){display:none!important}body.pm #mPages{display:block!impo
         <div class="msg" id="fmsg"></div>
       </form>
       <h2 id="lastT">آخر 7 أيام</h2>
-      <div class="card scroll"><table class="stack"><thead><tr><th>التاريخ</th><th>النفوق</th><th>العلف</th><th>ملاحظات</th></tr></thead><tbody id="last"></tbody></table></div>
+      <div class="card scroll"><table class="stack" id="lastTbl"><thead><tr><th>التاريخ</th><th style="text-align:center">النفوق</th><th style="text-align:center">العلف</th><th>ملاحظات</th></tr></thead><tbody id="last"></tbody></table></div>
     </section>
 
     <section class="view" id="v-weights">
